@@ -396,9 +396,11 @@ app.post('/api/withdraw', async (req, res) => {
   const p = tasksProgress(S(), user.id);
   if (!p.allDone) return fail(res, 400, TASKS_GATE_MSG(p));
   const amount = Number((req.body || {}).amount);
+  const walletIn = String((req.body || {}).wallet || '').trim().slice(0, 120);
   const out = await store.mutate(state => {
     const me = state.users.find(u => u.id === user.id);
-    if (!me.wallet) return { error: 'Save your wallet address first.' };
+    if (walletIn) me.wallet = walletIn;
+    if (!me.wallet) return { error: 'Enter your wallet address first.' };
     if (!amount || amount < state.settings.withdrawMin) {
       return { error: `Minimum withdraw is ${state.settings.withdrawMin} ${state.settings.coinName}.` };
     }
