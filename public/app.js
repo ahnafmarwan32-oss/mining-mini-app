@@ -407,9 +407,10 @@ function adminStats(d) {
 
 function wdRow(w, s) {
   return `<div class="acard">
-    <div class="row"><span class="grow"><b>${esc(w.userName)}</b><br>
-      <span class="amuted">${esc(w.wallet)} • ${new Date(w.createdAt).toLocaleString()}</span></span>
-      <b style="color:#7c3aed">${fmt(w.amount)} ${esc(s.coinName)}</b></div>
+    <div class="row"><b class="grow">${esc(w.userName)}</b>
+      <b style="color:#7c3aed;white-space:nowrap">${fmt(w.amount)} ${esc(s.coinName)}</b></div>
+    <div class="amuted" style="word-break:break-all;margin-top:4px">${esc(w.wallet)}</div>
+    <div class="amuted" style="margin-top:2px">${new Date(w.createdAt).toLocaleString()}</div>
     ${w.status === 'pending'
       ? `<div class="row" style="margin-top:10px">
            <button class="abtn green grow" data-wd-approve="${w.id}">✅ অনুমোদন</button>

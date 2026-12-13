@@ -204,3 +204,6 @@ details.acard summary{cursor:pointer;font-weight:700}
 .support-card{background:linear-gradient(145deg,#0ea5e9,#2563eb 55%,#7c3aed);border-color:#38bdf888;box-shadow:0 14px 34px #2563eb55}
 .support-btn{background:linear-gradient(135deg,#fde047,#f59e0b);color:#2a1500;box-shadow:0 10px 26px #00000055}
 .wd-row{border-left:4px solid #f59e0b}
+
+/* long wallet addresses must wrap, never overlap */
+.acard .amuted, .acard b { overflow-wrap: anywhere; }
