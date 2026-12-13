@@ -161,6 +161,7 @@ function publicState(state, user) {
       joinBonus: state.settings.joinBonus, referralBonus: state.settings.referralBonus,
       commissionPercent: state.settings.commissionPercent,
       botLink: state.settings.botLink || (tg.getBotUsername() ? 'https://t.me/' + tg.getBotUsername() : ''),
+      supportLink: state.settings.supportLink || '',
       verify: state.settings.verify, ownerSet: !!ownerId(state),
     },
     me: {
@@ -569,7 +570,7 @@ app.post('/api/admin/action', async (req, res) => {
       case 'deleteMiner': state.miners = state.miners.filter(m => m.id !== b.minerId); break;
       case 'saveSettings': {
         const s = b.settings || {};
-        for (const k of ['coinName', 'appTitle', 'tagline', 'botLink', 'announcement']) {
+        for (const k of ['coinName', 'appTitle', 'tagline', 'botLink', 'supportLink', 'announcement']) {
           if (typeof s[k] === 'string') state.settings[k] = s[k];
         }
         for (const k of ['miningRate', 'cycleHours', 'joinBonus', 'referralBonus', 'commissionPercent', 'withdrawMin']) {
