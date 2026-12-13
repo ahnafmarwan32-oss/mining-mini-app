@@ -182,15 +182,14 @@ function viewTasks() {
       <b class="pct-badge">${pct}%</b></div>
     <div class="progress"><div style="width:${pct}%"></div></div>
   </div>
-  ${state.tasks.map(t => `
+  ${state.tasks.filter(t => !t.done).map(t => `
     <div class="card row task-card task-${t.kind === 'join' ? 'join' : t.kind === 'ad' ? 'ad' : 'web'}">
       <span class="chip ${t.kind === 'join' ? 'chip-blue' : t.kind === 'ad' ? 'chip-pink' : 'chip-green'}">${t.kind === 'join' ? '✈️' : t.kind === 'ad' ? '📺' : '🌐'}</span>
       <span class="grow"><b>${esc(t.title)}</b> ${t.daily ? '<span class="badge">Daily</span>' : ''}
         <br><span class="muted">${esc(t.description || '')}</span>
         <br><span class="reward-pill">🪙 +${fmt(t.reward)} ${esc(s.coinName)}</span></span>
-      ${t.done ? '<span class="badge green">Done ✓</span>'
-               : `<button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Start</button>`}
-    </div>`).join('') || '<div class="card">No tasks right now.</div>'}`;
+      <button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Start</button>
+    </div>`).join('') || '<div class="card center">🎉 All tasks completed!</div>'}`;
 }
 
 function minersShopHtml() {
