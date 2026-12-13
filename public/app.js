@@ -188,7 +188,10 @@ function viewTasks() {
       <span class="grow"><b>${esc(t.title)}</b> ${t.daily ? '<span class="badge">Daily</span>' : ''}
         <br><span class="muted">${esc(t.description || '')}</span>
         <br><span class="reward-pill">🪙 +${fmt(t.reward)} ${esc(s.coinName)}</span></span>
-      <button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Start</button>
+      <span style="display:flex;flex-direction:column;gap:6px;flex:none">
+        ${t.url ? `<button class="btn small ghost" data-joinlink="${esc(t.url)}">Join</button>` : ''}
+        <button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Check ✓</button>
+      </span>
     </div>`).join('') || '<div class="card center">🎉 All tasks completed!</div>'}`;
 }
 
@@ -299,13 +302,8 @@ function bindView() {
       state = out.state; toast(`Claimed ${fmt(out.claimed)} ${state.settings.coinName} 🎉`); renderMain();
     } catch (e) { toast(e.message); }
   });
+  document.querySelectorAll('[data-joinlink]').forEach(b => b.onclick = () => window.open(b.dataset.joinlink, '_blank'));
   document.querySelectorAll('[data-task]').forEach(b => b.onclick = async () => {
-    if (b.dataset.url && !b.dataset.opened) {
-      window.open(b.dataset.url, '_blank');
-      b.dataset.opened = '1'; b.textContent = 'Check ✓';
-      toast('Join first, then tap Check ✓');
-      return;
-    }
     try {
       const out = await userApi(`/api/tasks/${b.dataset.task}/complete`, {});
       state = out.state; toast(`+${fmt(out.reward)} ${state.settings.coinName} 🎉`); renderMain();
