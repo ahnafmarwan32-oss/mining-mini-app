@@ -33,6 +33,10 @@ function findReferrer(state, code) {
   return state.users.find(u => u.referralCode === c.toUpperCase() || (u.telegramId && String(u.telegramId) === c)) || null;
 }
 
+function ownerId(state){ return String(state.settings.ownerTelegramId || process.env.OWNER_TELEGRAM_ID || ''); }
+function isOwner(state,user){ return !!(user && user.telegramId && ownerId(state) && String(user.telegramId)===ownerId(state)); }
+function isAdminUser(state,user){ return isOwner(state,user) || !!(user && user.isAdmin); }
+
 function activeTasks(state) {
   return state.tasks.filter(t => t.active).sort((a, b) => a.sort - b.sort);
 }
@@ -157,13 +161,13 @@ function publicState(state, user) {
       joinBonus: state.settings.joinBonus, referralBonus: state.settings.referralBonus,
       commissionPercent: state.settings.commissionPercent,
       botLink: state.settings.botLink || (tg.getBotUsername() ? 'https://t.me/' + tg.getBotUsername() : ''),
-      verify: state.settings.verify,
+      verify: state.settings.verify, ownerSet: !!ownerId(state),
     },
     me: {
       id: user.id, name: user.name, username: user.username, balance: user.balance,
       totalEarned: user.totalEarned, referralEarnings: user.referralEarnings,
       referralCode: user.referralCode, wallet: user.wallet, verified: user.verified,
-      banned: user.banned,
+      banned: user.banned, isAdmin: isAdminUser(state,user), isOwner: isOwner(state,user),
     },
     mining: miningInfo(state, user),
     tasks: activeTasks(state).map(t => ({ ...t, done: taskDone(state, user.id, t) })),
@@ -415,11 +419,25 @@ app.post('/api/admin/setup', async (req, res) => {
   if (process.env.ADMIN_PIN || S().adminPinHash) return fail(res, 400, 'PIN already set.');
   const pin = String((req.body || {}).pin || '');
   if (pin.length < 4) return fail(res, 400, 'PIN must be at least 4 characters.');
-  await store.mutate(state => { state.adminPinHash = hashPin(pin); });
+  const me = authUser(req);
+  await store.mutate(state => {
+    state.adminPinHash = hashPin(pin);
+    if (me && me.telegramId && !ownerId(state)) state.settings.ownerTelegramId = String(me.telegramId);
+  });
   res.json({ ok: true });
 });
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', async (req, res) => {
   if (!pinOk((req.body || {}).pin)) return fail(res, 401, 'Wrong PIN.');
+  if (tg.BOT_TOKEN) {
+    const me = authUser(req);
+    if (!me || !me.telegramId) return fail(res, 403, 'Admin access only.');
+    if (!ownerId(S())) {
+      // First PIN login claims ownership for this Telegram account.
+      await store.mutate(state => { if (!ownerId(state)) state.settings.ownerTelegramId = String(me.telegramId); });
+    } else if (!isAdminUser(S(), me)) {
+      return fail(res, 403, 'Admin access only.');
+    }
+  }
   const token = crypto.randomBytes(24).toString('hex');
   adminTokens.set(token, now() + 12 * 3600 * 1000);
   res.json({ ok: true, token });
@@ -432,7 +450,7 @@ function adminData(state) {
       id: u.id, name: u.name, username: u.username, telegramId: u.telegramId,
       referralCode: u.referralCode, balance: u.balance, totalEarned: u.totalEarned,
       referralEarnings: u.referralEarnings, wallet: u.wallet, banned: u.banned,
-      verified: u.verified, createdAt: u.createdAt,
+      verified: u.verified, createdAt: u.createdAt, isAdmin: !!u.isAdmin, isOwner: isOwner(state,u),
       referredByName: referrer ? referrer.name : null, referralCounted: u.referralCounted,
       tasks: tasksProgress(state, u.id),
       mining: miningInfo(state, u),
@@ -558,6 +576,13 @@ app.post('/api/admin/action', async (req, res) => {
         }
         if (typeof s.maintenance === 'boolean') state.settings.maintenance = s.maintenance;
         if (s.verify) state.settings.verify = { ...state.settings.verify, ...s.verify };
+        break;
+      }
+      case 'setAdmin': {
+        const u = state.users.find(x => x.id === b.userId);
+        if (!u) return { error: 'User not found.' };
+        if (isOwner(state, u)) return { error: 'Owner cannot be changed.' };
+        u.isAdmin = !!b.isAdmin;
         break;
       }
       default: return { error: 'Unknown action.' };
