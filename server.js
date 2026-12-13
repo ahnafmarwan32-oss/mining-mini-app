@@ -297,8 +297,29 @@ app.post('/api/verify', async (req, res) => {
 
 /* ---------------- user actions ---------------- */
 
+function taskChatRef(task) {
+  if (task.chatId) return task.chatId;
+  const m = String(task.url || '').match(/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})/);
+  if (m && !/bot$/i.test(m[1])) return '@' + m[1];
+  return '';
+}
+
 app.post('/api/tasks/:id/complete', async (req, res) => {
   const user = requireUser(req, res); if (!user) return;
+  // Join tasks: reward only after real Telegram membership is verified.
+  const task0 = S().tasks.find(t => t.id === req.params.id && t.active);
+  if (task0 && tg.BOT_TOKEN && user.telegramId) {
+    const chatRef = taskChatRef(task0);
+    if (chatRef) {
+      try {
+        if (!(await tg.isMember(chatRef, user.telegramId))) {
+          return fail(res, 400, `Please join "${task0.title}" first, then tap Check again.`);
+        }
+      } catch (e) { return fail(res, 502, e.message); }
+    } else if (task0.kind === 'join') {
+      return fail(res, 400, 'This join task is not configured for verification yet. Please contact support.');
+    }
+  }
   const out = await store.mutate(state => {
     const me = state.users.find(u => u.id === user.id);
     const task = state.tasks.find(t => t.id === req.params.id && t.active);
