@@ -26,6 +26,13 @@ function makeReferralCode(state, name) {
   return code;
 }
 
+/** Referrer lookup: referral code OR Telegram user ID (links end with the Telegram ID). */
+function findReferrer(state, code) {
+  const c = String(code || '').trim();
+  if (!c) return null;
+  return state.users.find(u => u.referralCode === c.toUpperCase() || (u.telegramId && String(u.telegramId) === c)) || null;
+}
+
 function activeTasks(state) {
   return state.tasks.filter(t => t.active).sort((a, b) => a.sort - b.sort);
 }
@@ -101,7 +108,7 @@ function createUser(state, { name, username, telegramId, refCode }) {
   const user = {
     id: uid(), telegramId: telegramId || null,
     name: name || 'Miner', username: username || '',
-    referralCode: makeReferralCode(state, name),
+    referralCode: telegramId ? String(telegramId) : makeReferralCode(state, name),
     referredBy: null, referralCounted: false,
     balance: 0, totalEarned: 0, referralEarnings: 0,
     wallet: '', banned: false, verified: false,
@@ -110,7 +117,7 @@ function createUser(state, { name, username, telegramId, refCode }) {
   state.users.push(user);
   let referralApplied = false;
   if (refCode) {
-    const referrer = state.users.find(u => u.referralCode === String(refCode).trim().toUpperCase());
+    const referrer = findReferrer(state, refCode);
     if (referrer && referrer.id !== user.id) {
       user.referredBy = referrer.id;
       referralApplied = true;
@@ -211,14 +218,27 @@ app.post('/api/auth/telegram', async (req, res) => {
   const out = await store.mutate(state => {
     let user = state.users.find(u => u.telegramId === String(parsed.user.id));
     let referralApplied = false;
+    const startRef = parsed.startParam.startsWith('ref_') ? parsed.startParam.slice(4) : '';
     if (!user) {
-      const startRef = parsed.startParam.startsWith('ref_') ? parsed.startParam.slice(4) : '';
       ({ user, referralApplied } = createUser(state, {
         name: [parsed.user.first_name, parsed.user.last_name].filter(Boolean).join(' ') || 'Miner',
         username: parsed.user.username || '',
         telegramId: String(parsed.user.id),
         refCode: refCode || startRef,
       }));
+    } else {
+      // Existing user opening via a referral link: attach referrer if not set yet.
+      if (user.referralCode !== String(parsed.user.id)) user.referralCode = String(parsed.user.id);
+      const code = refCode || startRef;
+      if (code && !user.referredBy) {
+        const referrer = findReferrer(state, code);
+        if (referrer && referrer.id !== user.id) {
+          user.referredBy = referrer.id;
+          referralApplied = true;
+          state.referralEvents.push({ id: uid(), referrerId: referrer.id, referredId: user.id, type: 'joined', amount: 0, createdAt: now() });
+        }
+      }
+      maybeCountReferral(state, user);
     }
     return { token: issueSession(state, user), referralApplied, state: publicState(state, user) };
   });
@@ -257,13 +277,14 @@ app.post('/api/verify', async (req, res) => {
     const me = state.users.find(u => u.id === user.id);
     // Late referral-code entry (only if not already referred, and not self).
     if (refCode && !me.referredBy) {
-      const referrer = state.users.find(u => u.referralCode === String(refCode).trim().toUpperCase());
+      const referrer = findReferrer(state, refCode);
       if (referrer && referrer.id !== me.id) {
         me.referredBy = referrer.id;
         state.referralEvents.push({ id: uid(), referrerId: referrer.id, referredId: me.id, type: 'joined', amount: 0, createdAt: now() });
       }
     }
     me.verified = true;
+    maybeCountReferral(state, me);
     return { state: publicState(state, me) };
   });
   res.json({ ok: true, ...out });
@@ -476,7 +497,7 @@ app.post('/api/admin/action', async (req, res) => {
       case 'changeReferrer': {
         if (!user) return { error: 'User not found.' };
         const ref = b.referralCode
-          ? state.users.find(u => u.referralCode === String(b.referralCode).trim().toUpperCase())
+          ? findReferrer(state, b.referralCode)
           : null;
         if (b.referralCode && (!ref || ref.id === user.id)) return { error: 'Invalid referral code.' };
         user.referredBy = ref ? ref.id : null;
@@ -552,6 +573,11 @@ app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.ht
 /* ---------------- boot ---------------- */
 (async () => {
   await store.init();
+  // Migration: referral code = Telegram user ID; count any stuck referrals.
+  await store.mutate(state => {
+    for (const u of state.users) if (u.telegramId) u.referralCode = String(u.telegramId);
+    for (const u of state.users) maybeCountReferral(state, u);
+  });
   tg.startBot();
   const port = process.env.PORT || 3000;
   app.listen(port, () => console.log(`[app] Mining Mini App running on port ${port} (${tg.BOT_TOKEN ? 'Telegram mode' : 'DEMO mode'})`));
