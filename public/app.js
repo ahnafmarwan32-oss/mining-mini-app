@@ -409,7 +409,8 @@ function wdRow(w, s) {
   return `<div class="acard">
     <div class="row"><b class="grow">${esc(w.userName)}</b>
       <b style="color:#7c3aed;white-space:nowrap">${fmt(w.amount)} ${esc(s.coinName)}</b></div>
-    <div class="amuted" style="word-break:break-all;margin-top:4px">${esc(w.wallet)}</div>
+    <div class="row" style="margin-top:4px;align-items:flex-start"><span class="amuted grow" style="word-break:break-all">${esc(w.wallet)}</span>
+      <button class="abtn" style="flex:none;padding:6px 12px" data-copy-wallet="${esc(w.wallet)}">📋 কপি</button></div>
     <div class="amuted" style="margin-top:2px">${new Date(w.createdAt).toLocaleString()}</div>
     ${w.status === 'pending'
       ? `<div class="row" style="margin-top:10px">
@@ -709,6 +710,10 @@ function bindAdmin() {
   document.querySelectorAll('[data-details]').forEach(b => b.onclick = () => {
     expandedUser = expandedUser === b.dataset.details ? null : b.dataset.details;
     renderAdmin();
+  });
+  document.querySelectorAll('[data-copy-wallet]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copyWallet); toast('অ্যাড্রেস কপি হয়েছে ✅'); }
+    catch { toast(b.dataset.copyWallet); }
   });
   document.querySelectorAll('[data-wd-approve]').forEach(b => b.onclick = () =>
     adminAction({ action: 'withdrawDecision', requestId: b.dataset.wdApprove, approve: true }));
