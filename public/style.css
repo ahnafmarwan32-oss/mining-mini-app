@@ -1,0 +1,47 @@
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{background:#0d0b1e;color:#fff;min-height:100vh}
+#app{max-width:480px;margin:0 auto;padding:16px 16px 96px}
+.card{background:#1a1735;border:1px solid #2c2760;border-radius:16px;padding:16px;margin-bottom:12px}
+.btn{display:block;width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(135deg,#7c5cff,#5a3df0);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.45}
+.btn.gold{background:linear-gradient(135deg,#ffc107,#ff9800);color:#1a1200}
+.btn.ghost{background:#241f4d}
+.btn.small{width:auto;padding:9px 14px;font-size:13px;display:inline-block}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2c2760;background:#12102a;color:#fff;font-size:15px;margin:6px 0}
+label{font-size:13px;color:#a49fd0;display:block;margin-top:10px}
+.muted{color:#a49fd0;font-size:13px}
+.big{font-size:34px;font-weight:800}
+.center{text-align:center}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1}
+.badge{background:#2c2760;border-radius:999px;padding:3px 10px;font-size:11px;color:#cfcaff}
+.badge.green{background:#14532d;color:#86efac}
+.badge.yellow{background:#713f12;color:#fde68a}
+/* verify gate */
+.logo-pill{width:110px;height:64px;margin:26px auto 14px;border-radius:999px;background:linear-gradient(135deg,#7c5cff,#4a2fd6);display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 0 42px #5a3df088}
+.steps{display:flex;gap:8px;justify-content:center;margin:16px 0}
+.step{border:1px solid #3a3480;border-radius:999px;padding:7px 16px;font-size:13px;color:#cfcaff}
+.step b{color:#8f7bff}
+.join-card{display:flex;align-items:center;gap:14px;background:#171433;border:1px solid #2c2760;border-radius:16px;padding:16px;margin-bottom:12px;cursor:pointer;text-decoration:none;color:#fff}
+.join-card .ic{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#7c5cff,#5a3df0);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.join-card.joined{border-color:#22c55e}
+.join-card.joined .ic{background:linear-gradient(135deg,#22c55e,#15803d)}
+/* tabs */
+.tabbar{position:fixed;bottom:0;left:0;right:0;background:#141128;border-top:1px solid #2c2760;display:flex;max-width:480px;margin:0 auto;z-index:10}
+.tabbar button{flex:1;background:none;border:none;color:#8b86b8;padding:10px 0 14px;font-size:11px;cursor:pointer}
+.tabbar button .e{display:block;font-size:21px;margin-bottom:2px}
+.tabbar button.on{color:#fff}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.iconbtn{background:#241f4d;border:none;color:#fff;width:40px;height:40px;border-radius:12px;font-size:18px;cursor:pointer}
+.progress{height:10px;background:#241f4d;border-radius:999px;overflow:hidden;margin:10px 0}
+.progress>div{height:100%;background:linear-gradient(90deg,#7c5cff,#22c55e);transition:width .4s}
+#toast{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);background:#241f4d;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:8px 6px;border-bottom:1px solid #2c2760;text-align:left;vertical-align:top}
+.admin h2{margin:18px 0 10px;font-size:18px}
+.admin .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#1a1735;border:1px solid #2c2760;border-radius:14px;padding:14px}
+.stat .v{font-size:22px;font-weight:800}
+details{background:#1a1735;border:1px solid #2c2760;border-radius:14px;padding:12px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:700}
