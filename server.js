@@ -470,6 +470,7 @@ function adminData(state) {
       pendingWithdraws: state.withdrawRequests.filter(w => w.status === 'pending').length,
       referralsCounted: state.users.filter(u => u.referralCounted).length,
       referralsPending: state.users.filter(u => u.referredBy && !u.referralCounted).length,
+      tasksDoneTotal: state.taskCompletions.length,
     },
     users,
     referralEvents: [...state.referralEvents].sort((a, b) => b.createdAt - a.createdAt).slice(0, 200)
