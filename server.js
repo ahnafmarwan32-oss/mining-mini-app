@@ -148,7 +148,8 @@ function publicState(state, user) {
       tagline: state.settings.tagline, announcement: state.settings.announcement,
       maintenance: state.settings.maintenance, withdrawMin: state.settings.withdrawMin,
       joinBonus: state.settings.joinBonus, referralBonus: state.settings.referralBonus,
-      commissionPercent: state.settings.commissionPercent, botLink: state.settings.botLink,
+      commissionPercent: state.settings.commissionPercent,
+      botLink: state.settings.botLink || (tg.getBotUsername() ? 'https://t.me/' + tg.getBotUsername() : ''),
       verify: state.settings.verify,
     },
     me: {
