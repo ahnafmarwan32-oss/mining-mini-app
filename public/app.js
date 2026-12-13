@@ -82,7 +82,7 @@ function renderVerify() {
     <input id="refCode" placeholder="Referral code (optional)" value="${esc(urlRef)}">
     <button class="btn" id="verifyBtn" style="margin-top:10px">${esc(v.buttonText)}</button>
     <p class="center muted" style="margin-top:16px">🛡️ ${esc(v.footerText)}</p>
-    <p class="center" style="margin-top:18px"><button class="iconbtn" id="adminBtn" title="Admin">🛡️</button></p>`;
+    ${(state.me.isAdmin || !state.settings.ownerSet) ? '<p class="center" style="margin-top:18px"><button class="iconbtn" id="adminBtn" title="Admin">🛡️</button></p>' : ''}`;
   document.querySelectorAll('[data-join]').forEach(el =>
     el.addEventListener('click', () => { joined.add(el.dataset.join); setTimeout(renderVerify, 300); }));
   document.getElementById('verifyBtn').onclick = async () => {
@@ -94,7 +94,7 @@ function renderVerify() {
       state = out.state; toast('Verified! Welcome 🎉'); render();
     } catch (e) { toast(e.message); }
   };
-  document.getElementById('adminBtn').onclick = renderAdminLogin;
+  const ab=document.getElementById('adminBtn'); if(ab) ab.onclick = renderAdminLogin;
 }
 
 /* ---------- main app ---------- */
@@ -113,7 +113,7 @@ function renderMain() {
     <div class="topbar">
       <div><b>${esc(s.appTitle)}</b><div class="muted">${esc(me.name)}</div></div>
       <div class="row"><span class="badge">🪙 ${fmt(me.balance)} ${esc(s.coinName)}</span>
-      <button class="iconbtn" id="adminBtn" title="Admin">🛡️</button></div>
+      ${(me.isAdmin || !s.ownerSet) ? '<button class="iconbtn" id="adminBtn" title="Admin">🛡️</button>' : ''}</div>
     </div>
     ${s.announcement ? `<div class="card">📣 ${esc(s.announcement)}</div>` : ''}
     ${body}
@@ -121,7 +121,7 @@ function renderMain() {
       `<button data-tab="${id}" class="${tab === id ? 'on' : ''}"><span class="e">${e}</span>${label}</button>`).join('')}
     </nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderMain(); });
-  document.getElementById('adminBtn').onclick = renderAdminLogin;
+  const ab=document.getElementById('adminBtn'); if(ab) ab.onclick = renderAdminLogin;
   bindView();
   if (tab === 'mine') startMineTicker();
 }
@@ -336,7 +336,7 @@ async function renderAdminLogin() {
   document.getElementById('backBtn').onclick = render;
   const login = async () => {
     try {
-      const out = await api('/api/admin/login', { method: 'POST', body: { pin: document.getElementById('pin').value } });
+      const out = await api('/api/admin/login', { method: 'POST', auth: token, body: { pin: document.getElementById('pin').value } });
       adminToken = out.token; sessionStorage.setItem('adminToken', adminToken);
       adminData = (await adminApi('/api/admin/data')).data; renderAdmin();
     } catch (e) { toast(e.message); }
@@ -345,7 +345,7 @@ async function renderAdminLogin() {
   const sb = document.getElementById('setupBtn');
   if (sb) sb.onclick = async () => {
     try {
-      await api('/api/admin/setup', { method: 'POST', body: { pin: document.getElementById('pin').value } });
+      await api('/api/admin/setup', { method: 'POST', auth: token, body: { pin: document.getElementById('pin').value } });
       await login();
     } catch (e) { toast(e.message); }
   };
@@ -401,6 +401,7 @@ function renderAdmin() {
         <button class="btn small" data-grant="${u.id}">দিন</button></div>
       <div class="row" style="margin-top:12px;flex-wrap:wrap">
         <button class="btn small ghost" data-ban="${u.id}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'আনব্যান' : 'ব্যান'}</button>
+        ${u.isOwner ? '<span class="badge">👑 Owner</span>' : `<button class="btn small ghost" data-admin="${u.id}" data-val="${u.isAdmin ? 0 : 1}">${u.isAdmin ? 'অ্যাডমিন সরান' : 'অ্যাডমিন দিন'}</button>`}
         <button class="btn small ghost" data-verify="${u.id}" data-val="${u.verified ? 0 : 1}">${u.verified ? 'Verify রিসেট' : 'Verify করে দিন'}</button>
         <button class="btn small ghost" data-resetmine="${u.id}">মাইনিং রিসেট</button>
         <button class="btn small ghost" data-del="${u.id}" style="color:#f87171">ইউজার মুছুন</button>
@@ -511,6 +512,8 @@ function bindAdmin() {
     adminAction({ action: 'changeReferrer', userId: b.dataset.ref, referralCode: val('ref-' + b.dataset.ref) }));
   document.querySelectorAll('[data-grant]').forEach(b => b.onclick = () =>
     adminAction({ action: 'grantMiner', userId: b.dataset.grant, minerId: val('miner-' + b.dataset.grant) }));
+  document.querySelectorAll('[data-admin]').forEach(b => b.onclick = () =>
+    adminAction({ action: 'setAdmin', userId: b.dataset.admin, isAdmin: b.dataset.val === '1' }));
   document.querySelectorAll('[data-ban]').forEach(b => b.onclick = () =>
     adminAction({ action: 'ban', userId: b.dataset.ban, banned: b.dataset.val === '1' }));
   document.querySelectorAll('[data-verify]').forEach(b => b.onclick = () =>
