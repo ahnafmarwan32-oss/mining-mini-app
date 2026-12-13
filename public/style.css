@@ -160,3 +160,47 @@ details.acard summary{cursor:pointer;font-weight:700}
 .amenu span{font-size:18px}
 .amenu.on{background:#fff;color:#6d28d9}
 .asidefoot{margin-top:auto;border-top:1px solid #ffffff33;padding-top:12px}
+
+/* colorful image-full pages */
+.page-banner{border-radius:18px;overflow:hidden;margin:4px 0 16px;position:relative;border:1px solid #ffffff2b;box-shadow:0 16px 38px #00000077}
+.page-banner img{width:100%;aspect-ratio:1000/420;object-fit:cover;display:block}
+.page-banner::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,#150b3399)}
+.progress-card{background:linear-gradient(160deg,#ec48992b,#8b5cf61f 60%,#38bdf81f);border-color:#ec489966}
+.progress-card .progress{margin:14px 0 2px}
+.pct-badge{font-size:20px;font-weight:900;background:linear-gradient(92deg,#fde68a,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;flex:none}
+.task-card{border-left:4px solid #38bdf8}
+.task-join{border-left-color:#38bdf8;background:linear-gradient(160deg,#38bdf81c,#ffffff07)}
+.task-ad{border-left-color:#ec4899;background:linear-gradient(160deg,#ec48991c,#ffffff07)}
+.task-web{border-left-color:#22c55e;background:linear-gradient(160deg,#22c55e1c,#ffffff07)}
+.reward-pill{display:inline-block;margin-top:6px;background:linear-gradient(135deg,#fde047,#f59e0b);color:#2a1500;font-weight:800;font-size:12px;border-radius:999px;padding:4px 11px;box-shadow:0 4px 14px #f59e0b55}
+.shop-band{background:linear-gradient(120deg,#8b5cf63d,#ec48992e 55%,#f59e0b2e);border:1px solid #a78bfa55;border-radius:20px;padding:16px;margin:18px 0 12px;box-shadow:0 12px 30px #00000055}
+.shop-band h2{margin-bottom:5px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.stat-card{border-radius:20px;padding:16px;color:#fff;box-shadow:0 12px 28px #00000055;border:1px solid #ffffff33;min-width:0}
+.stat-card .sc-ic{font-size:26px;display:block;margin-bottom:8px;filter:drop-shadow(0 4px 10px #00000055)}
+.stat-card .sc-v{font-size:19px;font-weight:900;letter-spacing:.2px;word-break:break-word}
+.stat-card .sc-l{font-size:12px;opacity:.9;margin-top:3px;font-weight:600}
+.sc-purple{background:linear-gradient(145deg,#8b5cf6,#6d28d9)}
+.sc-pink{background:linear-gradient(145deg,#ec4899,#be185d)}
+.sc-gold{background:linear-gradient(145deg,#f59e0b,#ea580c)}
+.sc-green{background:linear-gradient(145deg,#22c55e,#15803d)}
+.invite-card{border:1.5px solid transparent;background:linear-gradient(160deg,#1d1145,#150b33) padding-box,linear-gradient(120deg,#8b5cf6,#ec4899,#f59e0b) border-box;box-shadow:0 12px 32px #ec489944}
+.avatar{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;color:#fff;flex:none;border:2px solid #ffffff44;box-shadow:0 8px 20px #00000055}
+.av0{background:linear-gradient(145deg,#38bdf8,#2563eb)}
+.av1{background:linear-gradient(145deg,#f472b6,#db2777)}
+.av2{background:linear-gradient(145deg,#4ade80,#16a34a)}
+.av3{background:linear-gradient(145deg,#fbbf24,#ea580c)}
+.friend-row{border-left:4px solid #ec4899}
+.rank-card .avatar{width:42px;height:42px;font-size:17px}
+.rank-chip{width:34px;height:34px;border-radius:50%;background:linear-gradient(145deg,#a78bfa,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;box-shadow:0 6px 16px #7c3aed55;margin:0 3px}
+.rank-top .rank-num{font-size:30px;width:46px;filter:drop-shadow(0 6px 14px #f59e0b88)}
+.rank1{border-left:4px solid #f59e0b}
+.rank2{border-left:4px solid #cbd5e1}
+.rank3{border-left:4px solid #ea580c}
+.profile-head{display:flex;align-items:center;gap:14px;background:linear-gradient(160deg,#8b5cf62e,#ec48991f);border-color:#a78bfa55}
+.profile-avatar{width:64px;height:64px;border-radius:20px;object-fit:cover;border:2px solid #f59e0b88;box-shadow:0 10px 26px #f59e0b55;flex:none}
+.profile-name{font-size:19px;font-weight:900}
+.withdraw-card{border-left:4px solid #f59e0b;background:linear-gradient(160deg,#f59e0b1f,#ffffff07)}
+.support-card{background:linear-gradient(145deg,#0ea5e9,#2563eb 55%,#7c3aed);border-color:#38bdf888;box-shadow:0 14px 34px #2563eb55}
+.support-btn{background:linear-gradient(135deg,#fde047,#f59e0b);color:#2a1500;box-shadow:0 10px 26px #00000055}
+.wd-row{border-left:4px solid #f59e0b}

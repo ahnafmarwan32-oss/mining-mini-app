@@ -173,14 +173,21 @@ function startMineTicker() {
 
 function viewTasks() {
   const s = state.settings, p = state.tasksProgress;
-  return `<h2 class="sec-title" style="margin-bottom:6px">📋 Tasks</h2>
-  <p class="muted" style="margin-bottom:12px">${p.done}/${p.total} completed. Complete all tasks to unlock mining, withdraw and referral counting.</p>
+  const pct = p.total ? Math.round(p.done / p.total * 100) : 100;
+  return `<div class="page-banner"><img src="/img/banner-tasks.jpg" alt="Tasks"></div>
+  <h2 class="sec-title" style="margin-bottom:6px">📋 Tasks</h2>
+  <div class="card progress-card">
+    <div class="row"><span class="chip chip-pink">🎯</span><span class="grow"><b>${p.done}/${p.total} completed</b>
+      <br><span class="muted">Complete all tasks to unlock mining, withdraw and referral counting.</span></span>
+      <b class="pct-badge">${pct}%</b></div>
+    <div class="progress"><div style="width:${pct}%"></div></div>
+  </div>
   ${state.tasks.map(t => `
-    <div class="card row task-card">
+    <div class="card row task-card task-${t.kind === 'join' ? 'join' : t.kind === 'ad' ? 'ad' : 'web'}">
       <span class="chip ${t.kind === 'join' ? 'chip-blue' : t.kind === 'ad' ? 'chip-pink' : 'chip-green'}">${t.kind === 'join' ? '✈️' : t.kind === 'ad' ? '📺' : '🌐'}</span>
       <span class="grow"><b>${esc(t.title)}</b> ${t.daily ? '<span class="badge">Daily</span>' : ''}
         <br><span class="muted">${esc(t.description || '')}</span>
-        <br><span class="reward">+${fmt(t.reward)} ${esc(s.coinName)}</span></span>
+        <br><span class="reward-pill">🪙 +${fmt(t.reward)} ${esc(s.coinName)}</span></span>
       ${t.done ? '<span class="badge green">Done ✓</span>'
                : `<button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Start</button>`}
     </div>`).join('') || '<div class="card">No tasks right now.</div>'}`;
@@ -188,8 +195,8 @@ function viewTasks() {
 
 function minersShopHtml() {
   const s = state.settings;
-  return `<h2 class="sec-title" style="margin:18px 0 12px">⛏️ Miners Shop</h2>
-  <p class="muted" style="margin-bottom:12px">Buy miners to increase your mining speed. Current speed: <b>${fmt(state.mining.rate)}/hour</b></p>
+  return `<div class="shop-band"><h2 class="sec-title">⛏️ Miners Shop</h2>
+  <p class="muted">Buy miners to increase your mining speed. Current speed: <b class="gold-text">${fmt(state.mining.rate)}/hour</b></p></div>
   ${state.miners.map((m, i) => `
     <div class="card row miner-card tier${i % 4}"><span class="chip gear">⚙️</span>
       <span class="grow"><b>${esc(m.name)}</b> ${m.owned ? `<span class="badge green">Owned ×${m.owned}</span>` : ''}
@@ -208,9 +215,14 @@ function inviteLink() {
 function viewFriends() {
   const s = state.settings;
   const counted = state.friends.filter(f => f.counted).length;
-  return `<h2 class="sec-title" style="margin-bottom:12px">👥 Friends</h2>
-  <div class="card">
-    <p>Invite friends and earn <b>${fmt(s.referralBonus)} ${esc(s.coinName)}</b> + <b>${s.commissionPercent}% commission</b> from their earnings.</p>
+  return `<div class="page-banner"><img src="/img/banner-friends.jpg" alt="Friends"></div>
+  <h2 class="sec-title" style="margin-bottom:12px">👥 Friends</h2>
+  <div class="stat-grid">
+    <div class="stat-card sc-purple"><span class="sc-ic">🎁</span><div class="sc-v">${fmt(s.referralBonus)} ${esc(s.coinName)}</div><div class="sc-l">Referral bonus</div></div>
+    <div class="stat-card sc-pink"><span class="sc-ic">💸</span><div class="sc-v">${s.commissionPercent}%</div><div class="sc-l">Commission</div></div>
+  </div>
+  <div class="card invite-card">
+    <p>Invite friends and earn <b class="gold-text">${fmt(s.referralBonus)} ${esc(s.coinName)}</b> + <b class="gold-text">${s.commissionPercent}% commission</b> from their earnings.</p>
     <p class="muted" style="margin-top:6px">A referral counts only after your friend completes ALL tasks. Your friend gets ${fmt(s.joinBonus)} ${esc(s.coinName)} join bonus instantly.</p>
     <label>Your referral code</label>
     <div class="row"><input id="refCodeBox" readonly value="${esc(state.me.referralCode)}">
@@ -223,8 +235,8 @@ function viewFriends() {
   <div class="card row stat-row"><span class="chip chip-blue">👥</span><span class="grow">Friends invited</span><b>${state.friends.length}</b></div>
   <div class="card row stat-row"><span class="chip chip-purple">🎯</span><span class="grow">Counted / Pending</span><b>${counted} / ${state.friends.length - counted}</b></div>
   <div class="card row stat-row"><span class="chip chip-gold">🪙</span><span class="grow">Referral earnings</span><b>${fmt(state.me.referralEarnings)} ${esc(s.coinName)}</b></div>
-  ${state.friends.map(f => `
-    <div class="card row"><span class="grow"><b>${esc(f.name)}</b>
+  ${state.friends.map((f, i) => `
+    <div class="card row friend-row"><span class="avatar av${i % 4}">${esc((f.name || '?').trim().charAt(0).toUpperCase() || '?')}</span><span class="grow"><b>${esc(f.name)}</b>
       <br><span class="muted">Tasks ${f.tasks.done}/${f.tasks.total} • Earned for you: ${fmt(f.earnedFromThem)} ${esc(s.coinName)}</span></span>
       ${f.counted ? '<span class="badge green">Counted ✓</span>' : '<span class="badge yellow">Pending</span>'}
     </div>`).join('')}`;
@@ -232,25 +244,31 @@ function viewFriends() {
 
 function viewRank() {
   const s = state.settings;
-  return `<h2 class="sec-title" style="margin-bottom:12px">🏆 Leaderboard</h2>
+  return `<div class="page-banner"><img src="/img/banner-rank.jpg" alt="Leaderboard"></div>
+  <h2 class="sec-title" style="margin-bottom:12px">🏆 Leaderboard</h2>
   ${state.leaderboard.map((u, i) => `
     <div class="card row rank-card ${i < 3 ? 'rank-top rank' + (i + 1) : ''} ${u.isMe ? 'rank-me' : ''}">
-      <span class="rank-num">${['🥇','🥈','🥉'][i] || (i + 1)}</span>
+      <span class="rank-num ${i >= 3 ? 'rank-chip' : ''}">${['🥇','🥈','🥉'][i] || (i + 1)}</span>
+      <span class="avatar av${i % 4}">${esc((u.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
       <span class="grow"><b>${esc(u.name)}</b>${u.isMe ? ' (You)' : ''}</span>
-      <b>${fmt(u.totalEarned)} ${esc(s.coinName)}</b>
+      <b class="gold-text">${fmt(u.totalEarned)} ${esc(s.coinName)}</b>
     </div>`).join('')}`;
 }
 
 function viewProfile() {
   const s = state.settings, me = state.me;
-  return `<h2 class="sec-title" style="margin-bottom:12px">👤 Profile</h2>
+  return `<div class="page-banner"><img src="/img/banner-profile.jpg" alt="Profile"></div>
+  <h2 class="sec-title" style="margin-bottom:12px">👤 Profile</h2>
   ${tasksGateNote()}
-  <div class="card">
-    <div class="row"><span class="grow">Name</span><b>${esc(me.name)}</b></div>
-    <div class="row" style="margin-top:8px"><span class="grow">Balance</span><b>${fmt(me.balance)} ${esc(s.coinName)}</b></div>
-    <div class="row" style="margin-top:8px"><span class="grow">Total earned</span><b>${fmt(me.totalEarned)} ${esc(s.coinName)}</b></div>
+  <div class="card profile-head">
+    <img class="profile-avatar" src="/img/logo.jpg" alt="logo">
+    <div class="grow"><div class="muted">Name</div><b class="profile-name">${esc(me.name)}</b></div>
   </div>
-  <div class="card">
+  <div class="stat-grid">
+    <div class="stat-card sc-gold"><span class="sc-ic">💰</span><div class="sc-v">${fmt(me.balance)} ${esc(s.coinName)}</div><div class="sc-l">Balance</div></div>
+    <div class="stat-card sc-green"><span class="sc-ic">📈</span><div class="sc-v">${fmt(me.totalEarned)} ${esc(s.coinName)}</div><div class="sc-l">Total earned</div></div>
+  </div>
+  <div class="card withdraw-card">
     <label>Wallet address (for withdraw)</label>
     <input id="wallet" placeholder="Your wallet address" value="${esc(me.wallet || '')}">
     <button class="btn ghost" id="saveWallet">Save Wallet</button>
@@ -259,13 +277,13 @@ function viewProfile() {
     <button class="btn gold" id="withdrawBtn" style="margin-top:8px">Request Withdraw</button>
     <p class="muted" style="margin-top:8px">Withdraws are reviewed and paid manually by the admin.</p>
   </div>
-  <div class="card">
+  <div class="card support-card">
     <h3 style="margin-bottom:6px">🆘 Support</h3>
-    <p class="muted" style="margin-bottom:10px">Facing any problem? Message our support team and we will help you.</p>
-    <a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" href="${esc(s.supportLink || s.botLink || '#')}">💬 Contact Support</a>
+    <p style="margin-bottom:12px;opacity:.92">Facing any problem? Message our support team and we will help you.</p>
+    <a class="btn support-btn" style="display:block;text-align:center;text-decoration:none" target="_blank" href="${esc(s.supportLink || s.botLink || '#')}">💬 Contact Support</a>
   </div>
   ${state.withdraws.length ? `<h3 style="margin:14px 0 10px">Withdraw history</h3>` +
-    state.withdraws.map(w => `<div class="card row"><span class="grow">${fmt(w.amount)} ${esc(s.coinName)}
+    state.withdraws.map(w => `<div class="card row wd-row"><span class="chip chip-gold">💸</span><span class="grow">${fmt(w.amount)} ${esc(s.coinName)}
       <br><span class="muted">${new Date(w.createdAt).toLocaleString()}</span></span>
       <span class="badge ${w.status === 'approved' ? 'green' : w.status === 'rejected' ? '' : 'yellow'}">${esc(w.status)}</span></div>`).join('') : ''}`;
 }
