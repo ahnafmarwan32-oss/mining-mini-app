@@ -66,21 +66,22 @@ function renderVerify() {
   const v = state.settings.verify;
   const cards = v.cards.filter(c => c.visible);
   $app.innerHTML = `
-    <div class="logo-pill">💵</div>
-    <h1 class="center">${esc(state.settings.appTitle)}</h1>
+    <img class="verify-logo" src="/img/logo.jpg" alt="logo">
+    <h1 class="center grad-title">${esc(state.settings.appTitle)}</h1>
     <p class="center muted" style="letter-spacing:2px;margin-top:4px">${esc(state.settings.tagline)}</p>
     <p class="center" style="margin:22px 6px 4px;font-size:17px;line-height:1.5">
       <b>${esc(v.welcomeTitle)}</b><br>${esc(v.welcomeText)}</p>
-    <div class="steps"><span class="step"><b>1</b> Join</span><span class="step"><b>2</b> Verify</span><span class="step"><b>3</b> Earn</span></div>
-    ${cards.map(c => `
-      <a class="join-card ${joined.has(c.id) ? 'joined' : ''}" href="${esc(c.link || '#')}" target="_blank" data-join="${c.id}">
+    <div class="hero-banner"><img src="/img/hero.jpg" alt="banner"></div>
+    <div class="steps"><span class="step s1"><b>1</b> Join</span><span class="step s2"><b>2</b> Verify</span><span class="step s3"><b>3</b> Earn</span></div>
+    ${cards.map((c, i) => `
+      <a class="join-card tier${i % 4} ${joined.has(c.id) ? 'joined' : ''}" href="${esc(c.link || '#')}" target="_blank" data-join="${c.id}">
         <span class="ic">${joined.has(c.id) ? '✓' : '✈️'}</span>
         <span class="grow"><b>${esc(c.title)}</b><br>
         <span class="muted">${esc(c.handle || '')}${c.handle ? ' — ' : ''}Join is mandatory</span></span>
         <span>${joined.has(c.id) ? '<span class="badge green">Joined</span>' : '›'}</span>
       </a>`).join('')}
     <input id="refCode" placeholder="Referral code (optional)" value="${esc(urlRef)}">
-    <button class="btn" id="verifyBtn" style="margin-top:10px">${esc(v.buttonText)}</button>
+    <button class="btn verify-btn" id="verifyBtn" style="margin-top:10px">${esc(v.buttonText)}</button>
     <p class="center muted" style="margin-top:16px">🛡️ ${esc(v.footerText)}</p>
     ${(state.me.isAdmin || !state.settings.ownerSet) ? '<p class="center" style="margin-top:18px"><button class="iconbtn" id="adminBtn" title="Admin">🛡️</button></p>' : ''}`;
   document.querySelectorAll('[data-join]').forEach(el =>
@@ -111,11 +112,11 @@ function renderMain() {
   else body = viewProfile();
   $app.innerHTML = `
     <div class="topbar">
-      <div><b>${esc(s.appTitle)}</b><div class="muted">${esc(me.name)}</div></div>
-      <div class="row"><span class="badge">🪙 ${fmt(me.balance)} ${esc(s.coinName)}</span>
+      <div class="row brand"><img class="brand-logo" src="/img/logo.jpg" alt="logo"><div><b class="brand-title">${esc(s.appTitle)}</b><div class="muted">${esc(me.name)}</div></div></div>
+      <div class="row"><span class="badge gold-pill">🪙 ${fmt(me.balance)} ${esc(s.coinName)}</span>
       ${(me.isAdmin || !s.ownerSet) ? '<button class="iconbtn" id="adminBtn" title="Admin">🛡️</button>' : ''}</div>
     </div>
-    ${s.announcement ? `<div class="card">📣 ${esc(s.announcement)}</div>` : ''}
+    ${s.announcement ? `<div class="card announce">📣 ${esc(s.announcement)}</div>` : ''}
     ${body}
     <nav class="tabbar">${tabs.map(([id, e, label]) =>
       `<button data-tab="${id}" class="${tab === id ? 'on' : ''}"><span class="e">${e}</span>${label}</button>`).join('')}
@@ -137,7 +138,9 @@ window.goTasks = () => { tab = 'tasks'; renderMain(); };
 function viewMine() {
   const m = state.mining, s = state.settings;
   return `${tasksGateNote()}
-  <div class="card center">
+  <div class="hero-banner"><img src="/img/hero.jpg" alt="banner"></div>
+  <div class="card center mining-card">
+    <div class="coin-anim">🪙</div>
     <div class="muted">Mining balance</div>
     <div class="big" id="accrued">🪙 ${fmt(m.accrued)}</div>
     <div class="muted">${esc(s.coinName)} • ${fmt(m.rate)}/hour • ${m.cycleHours}h cycle</div>
@@ -147,8 +150,8 @@ function viewMine() {
       ? `<button class="btn gold" id="claimBtn" style="margin-top:12px">Claim</button>`
       : `<button class="btn" id="startBtn" style="margin-top:12px">Start Mining</button>`}
   </div>
-  <div class="card row"><span class="grow">Total balance</span><b>${fmt(state.me.balance)} ${esc(s.coinName)}</b></div>
-  <div class="card row"><span class="grow">Total earned</span><b>${fmt(state.me.totalEarned)} ${esc(s.coinName)}</b></div>
+  <div class="card row stat-row"><span class="chip chip-purple">💰</span><span class="grow">Total balance</span><b class="gold-text">${fmt(state.me.balance)} ${esc(s.coinName)}</b></div>
+  <div class="card row stat-row"><span class="chip chip-green">📈</span><span class="grow">Total earned</span><b class="gold-text">${fmt(state.me.totalEarned)} ${esc(s.coinName)}</b></div>
   ${minersShopHtml()}`;
 }
 function startMineTicker() {
@@ -170,14 +173,14 @@ function startMineTicker() {
 
 function viewTasks() {
   const s = state.settings, p = state.tasksProgress;
-  return `<h2 style="margin-bottom:6px">Tasks</h2>
+  return `<h2 class="sec-title" style="margin-bottom:6px">📋 Tasks</h2>
   <p class="muted" style="margin-bottom:12px">${p.done}/${p.total} completed. Complete all tasks to unlock mining, withdraw and referral counting.</p>
   ${state.tasks.map(t => `
-    <div class="card row">
-      <span style="font-size:26px">${t.kind === 'join' ? '✈️' : t.kind === 'ad' ? '📺' : '🌐'}</span>
+    <div class="card row task-card">
+      <span class="chip ${t.kind === 'join' ? 'chip-blue' : t.kind === 'ad' ? 'chip-pink' : 'chip-green'}">${t.kind === 'join' ? '✈️' : t.kind === 'ad' ? '📺' : '🌐'}</span>
       <span class="grow"><b>${esc(t.title)}</b> ${t.daily ? '<span class="badge">Daily</span>' : ''}
         <br><span class="muted">${esc(t.description || '')}</span>
-        <br><span style="color:#ffc107;font-weight:700">+${fmt(t.reward)} ${esc(s.coinName)}</span></span>
+        <br><span class="reward">+${fmt(t.reward)} ${esc(s.coinName)}</span></span>
       ${t.done ? '<span class="badge green">Done ✓</span>'
                : `<button class="btn small" data-task="${t.id}" data-url="${esc(t.url || '')}">Start</button>`}
     </div>`).join('') || '<div class="card">No tasks right now.</div>'}`;
@@ -185,10 +188,10 @@ function viewTasks() {
 
 function minersShopHtml() {
   const s = state.settings;
-  return `<h2 style="margin:18px 0 12px">Miners Shop</h2>
+  return `<h2 class="sec-title" style="margin:18px 0 12px">⛏️ Miners Shop</h2>
   <p class="muted" style="margin-bottom:12px">Buy miners to increase your mining speed. Current speed: <b>${fmt(state.mining.rate)}/hour</b></p>
-  ${state.miners.map(m => `
-    <div class="card row"><span style="font-size:30px">⚙️</span>
+  ${state.miners.map((m, i) => `
+    <div class="card row miner-card tier${i % 4}"><span class="chip gear">⚙️</span>
       <span class="grow"><b>${esc(m.name)}</b> ${m.owned ? `<span class="badge green">Owned ×${m.owned}</span>` : ''}
       <br><span class="muted">+${fmt(m.rate)}/hour</span></span>
       <button class="btn small gold" data-miner="${m.id}">${fmt(m.price)} ${esc(s.coinName)}</button>
@@ -205,7 +208,7 @@ function inviteLink() {
 function viewFriends() {
   const s = state.settings;
   const counted = state.friends.filter(f => f.counted).length;
-  return `<h2 style="margin-bottom:12px">Friends</h2>
+  return `<h2 class="sec-title" style="margin-bottom:12px">👥 Friends</h2>
   <div class="card">
     <p>Invite friends and earn <b>${fmt(s.referralBonus)} ${esc(s.coinName)}</b> + <b>${s.commissionPercent}% commission</b> from their earnings.</p>
     <p class="muted" style="margin-top:6px">A referral counts only after your friend completes ALL tasks. Your friend gets ${fmt(s.joinBonus)} ${esc(s.coinName)} join bonus instantly.</p>
@@ -217,9 +220,9 @@ function viewFriends() {
       <button class="btn small" id="copyLink">Copy</button></div>
     <button class="btn" id="shareBtn" style="margin-top:10px">Send Invite</button>
   </div>
-  <div class="card row"><span class="grow">Friends invited</span><b>${state.friends.length}</b></div>
-  <div class="card row"><span class="grow">Counted / Pending</span><b>${counted} / ${state.friends.length - counted}</b></div>
-  <div class="card row"><span class="grow">Referral earnings</span><b>${fmt(state.me.referralEarnings)} ${esc(s.coinName)}</b></div>
+  <div class="card row stat-row"><span class="chip chip-blue">👥</span><span class="grow">Friends invited</span><b>${state.friends.length}</b></div>
+  <div class="card row stat-row"><span class="chip chip-purple">🎯</span><span class="grow">Counted / Pending</span><b>${counted} / ${state.friends.length - counted}</b></div>
+  <div class="card row stat-row"><span class="chip chip-gold">🪙</span><span class="grow">Referral earnings</span><b>${fmt(state.me.referralEarnings)} ${esc(s.coinName)}</b></div>
   ${state.friends.map(f => `
     <div class="card row"><span class="grow"><b>${esc(f.name)}</b>
       <br><span class="muted">Tasks ${f.tasks.done}/${f.tasks.total} • Earned for you: ${fmt(f.earnedFromThem)} ${esc(s.coinName)}</span></span>
@@ -229,10 +232,10 @@ function viewFriends() {
 
 function viewRank() {
   const s = state.settings;
-  return `<h2 style="margin-bottom:12px">Leaderboard</h2>
+  return `<h2 class="sec-title" style="margin-bottom:12px">🏆 Leaderboard</h2>
   ${state.leaderboard.map((u, i) => `
-    <div class="card row" style="${u.isMe ? 'border-color:#7c5cff' : ''}">
-      <span style="font-size:20px;width:36px">${['🥇','🥈','🥉'][i] || (i + 1)}</span>
+    <div class="card row rank-card ${i < 3 ? 'rank-top rank' + (i + 1) : ''} ${u.isMe ? 'rank-me' : ''}">
+      <span class="rank-num">${['🥇','🥈','🥉'][i] || (i + 1)}</span>
       <span class="grow"><b>${esc(u.name)}</b>${u.isMe ? ' (You)' : ''}</span>
       <b>${fmt(u.totalEarned)} ${esc(s.coinName)}</b>
     </div>`).join('')}`;
@@ -240,7 +243,7 @@ function viewRank() {
 
 function viewProfile() {
   const s = state.settings, me = state.me;
-  return `<h2 style="margin-bottom:12px">Profile</h2>
+  return `<h2 class="sec-title" style="margin-bottom:12px">👤 Profile</h2>
   ${tasksGateNote()}
   <div class="card">
     <div class="row"><span class="grow">Name</span><b>${esc(me.name)}</b></div>
