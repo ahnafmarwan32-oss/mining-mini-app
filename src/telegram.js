@@ -54,6 +54,21 @@ async function isMember(chatRef, telegramUserId) {
   return ['creator', 'administrator', 'member'].includes(status);
 }
 
+let botUsername = '';
+/** Fetch and cache the bot's username via getMe (for referral links). */
+async function fetchBotUsername() {
+  if (!BOT_TOKEN || botUsername) return botUsername;
+  try {
+    const r = await botApi('getMe', {});
+    if (r.ok && r.result && r.result.username) {
+      botUsername = r.result.username;
+      console.log('[bot] Bot username detected: @' + botUsername);
+    }
+  } catch (e) { console.warn('[bot] getMe failed:', e.message); }
+  return botUsername;
+}
+function getBotUsername() { return botUsername; }
+
 /** Long-polling bot: /start [ref_CODE] replies with a Web App button. */
 function startBot() {
   if (!BOT_TOKEN) {
@@ -61,6 +76,7 @@ function startBot() {
     return;
   }
   console.log('[bot] BOT_TOKEN set — Telegram bot polling started.');
+  fetchBotUsername();
   if (APP_URL) {
     botApi('setChatMenuButton', {
       menu_button: { type: 'web_app', text: 'Open App', web_app: { url: APP_URL } },
@@ -99,4 +115,4 @@ function startBot() {
   })();
 }
 
-module.exports = { BOT_TOKEN, APP_URL, verifyInitData, isMember, startBot };
+module.exports = { BOT_TOKEN, APP_URL, verifyInitData, isMember, startBot, getBotUsername };
