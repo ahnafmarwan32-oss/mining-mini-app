@@ -148,7 +148,8 @@ function viewMine() {
       : `<button class="btn" id="startBtn" style="margin-top:12px">Start Mining</button>`}
   </div>
   <div class="card row"><span class="grow">Total balance</span><b>${fmt(state.me.balance)} ${esc(s.coinName)}</b></div>
-  <div class="card row"><span class="grow">Total earned</span><b>${fmt(state.me.totalEarned)} ${esc(s.coinName)}</b></div>`;
+  <div class="card row"><span class="grow">Total earned</span><b>${fmt(state.me.totalEarned)} ${esc(s.coinName)}</b></div>
+  ${minersShopHtml()}`;
 }
 function startMineTicker() {
   const m = state.mining;
@@ -182,9 +183,9 @@ function viewTasks() {
     </div>`).join('') || '<div class="card">No tasks right now.</div>'}`;
 }
 
-function viewMiners() {
+function minersShopHtml() {
   const s = state.settings;
-  return `<h2 style="margin-bottom:12px">Miners Shop</h2>
+  return `<h2 style="margin:18px 0 12px">Miners Shop</h2>
   <p class="muted" style="margin-bottom:12px">Buy miners to increase your mining speed. Current speed: <b>${fmt(state.mining.rate)}/hour</b></p>
   ${state.miners.map(m => `
     <div class="card row"><span style="font-size:30px">⚙️</span>
@@ -193,6 +194,8 @@ function viewMiners() {
       <button class="btn small gold" data-miner="${m.id}">${fmt(m.price)} ${esc(s.coinName)}</button>
     </div>`).join('')}`;
 }
+
+function viewMiners() { return minersShopHtml(); }
 
 function inviteLink() {
   const s = state.settings;
