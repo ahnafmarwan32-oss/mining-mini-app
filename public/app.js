@@ -256,6 +256,11 @@ function viewProfile() {
     <button class="btn gold" id="withdrawBtn" style="margin-top:8px">Request Withdraw</button>
     <p class="muted" style="margin-top:8px">Withdraws are reviewed and paid manually by the admin.</p>
   </div>
+  <div class="card">
+    <h3 style="margin-bottom:6px">🆘 Support</h3>
+    <p class="muted" style="margin-bottom:10px">Facing any problem? Message our support team and we will help you.</p>
+    <a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" href="${esc(s.supportLink || s.botLink || '#')}">💬 Contact Support</a>
+  </div>
   ${state.withdraws.length ? `<h3 style="margin:14px 0 10px">Withdraw history</h3>` +
     state.withdraws.map(w => `<div class="card row"><span class="grow">${fmt(w.amount)} ${esc(s.coinName)}
       <br><span class="muted">${new Date(w.createdAt).toLocaleString()}</span></span>
@@ -605,6 +610,7 @@ function adminSettings(d) {
       <label class="alabel2">Cycle (ঘণ্টা)</label><input class="ainput" id="s-cycle" type="number" value="${s.cycleHours}">
       <label class="alabel2">সর্বনিম্ন Withdraw</label><input class="ainput" id="s-wdmin" type="number" value="${s.withdrawMin}">
       <label class="alabel2">বট লিংক (https://t.me/YourBot)</label><input class="ainput" id="s-botlink" value="${esc(s.botLink || '')}">
+      <label class="alabel2">সাপোর্ট লিংক (https://t.me/YourSupport)</label><input class="ainput" id="s-supportlink" value="${esc(s.supportLink || '')}">
       <label class="alabel2">ঘোষণা (খালি রাখলে দেখাবে না)</label><input class="ainput" id="s-ann" value="${esc(s.announcement || '')}">
       <label class="achecklbl"><input type="checkbox" id="s-maint" ${s.maintenance ? 'checked' : ''}> মেইনটেন্যান্স মোড</label>
       <button class="abtn" id="saveSettings" style="margin-top:14px;width:100%">সেটিংস সেভ করুন</button>
@@ -741,7 +747,7 @@ function bindAdmin() {
       appTitle: val('s-title'), tagline: val('s-tagline'), coinName: val('s-coin'),
       miningRate: Number(val('s-rate')), cycleHours: Number(val('s-cycle')),
       withdrawMin: Number(val('s-wdmin')),
-      botLink: val('s-botlink'), announcement: val('s-ann'), maintenance: chk('s-maint') } }));
+      botLink: val('s-botlink'), supportLink: val('s-supportlink'), announcement: val('s-ann'), maintenance: chk('s-maint') } }));
 }
 
 boot().catch(e => { $app.innerHTML = `<div class="card" style="margin-top:60px">Error: ${esc(e.message)}</div>`; });
