@@ -102,7 +102,10 @@ function startBot() {
               chat_id: msg.chat.id,
               text: 'Welcome! Tap the button below to open the mining app. ⛏️',
               reply_markup: {
-                inline_keyboard: [[{ text: '⛏️ Open Mining App', web_app: { url } }]],
+                inline_keyboard: [
+                  [{ text: '⛏️ Open Mining App', web_app: { url } }],
+                  [{ text: '📢 Need Promotion', url: 'https://t.me/Pepe_Horizon_Support' }],
+                ],
               },
             }).catch(() => {});
           }
