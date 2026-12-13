@@ -301,7 +301,12 @@ function bindView() {
     } catch (e) { toast(e.message); }
   });
   document.querySelectorAll('[data-task]').forEach(b => b.onclick = async () => {
-    if (b.dataset.url) window.open(b.dataset.url, '_blank');
+    if (b.dataset.url && !b.dataset.opened) {
+      window.open(b.dataset.url, '_blank');
+      b.dataset.opened = '1'; b.textContent = 'Check ✓';
+      toast('Join first, then tap Check ✓');
+      return;
+    }
     try {
       const out = await userApi(`/api/tasks/${b.dataset.task}/complete`, {});
       state = out.state; toast(`+${fmt(out.reward)} ${state.settings.coinName} 🎉`); renderMain();
@@ -540,6 +545,7 @@ function adminTasks(d) {
       <label class="alabel2">বিবরণ</label><input class="ainput" id="td-${t.id}" value="${esc(t.description || '')}">
       <label class="alabel2">রিওয়ার্ড</label><input class="ainput" id="tr-${t.id}" type="number" value="${t.reward}">
       <label class="alabel2">লিংক (URL)</label><input class="ainput" id="tu-${t.id}" value="${esc(t.url || '')}">
+      <label class="alabel2">Join Verify চ্যানেল (@username বা -100 ID, খালি রাখলে লিংক থেকে নেবে)</label><input class="ainput" id="tc-${t.id}" value="${esc(t.chatId || '')}">
       <label class="achecklbl"><input type="checkbox" id="tdaily-${t.id}" ${t.daily ? 'checked' : ''}> Daily টাস্ক</label>
       <label class="achecklbl"><input type="checkbox" id="tactive-${t.id}" ${t.active ? 'checked' : ''}> চালু আছে</label>
       <div class="row" style="margin-top:10px">
@@ -551,6 +557,7 @@ function adminTasks(d) {
       <label class="alabel2">বিবরণ</label><input class="ainput" id="nt-desc">
       <label class="alabel2">রিওয়ার্ড</label><input class="ainput" id="nt-reward" type="number" value="200">
       <label class="alabel2">লিংক (URL)</label><input class="ainput" id="nt-url">
+      <label class="alabel2">Join Verify চ্যানেল (@username বা -100 ID, খালি রাখলে লিংক থেকে নেবে)</label><input class="ainput" id="nt-chat">
       <label class="achecklbl"><input type="checkbox" id="nt-daily"> Daily টাস্ক</label>
       <button class="abtn" id="addTask" style="margin-top:10px">যোগ করুন</button>
     </details>`;
@@ -739,13 +746,13 @@ function bindAdmin() {
   document.querySelectorAll('[data-savetask]').forEach(b => b.onclick = () => {
     const id = b.dataset.savetask;
     adminAction({ action: 'saveTask', task: { id, title: val('tt-' + id), description: val('td-' + id),
-      reward: Number(val('tr-' + id)), url: val('tu-' + id), daily: chk('tdaily-' + id), active: chk('tactive-' + id) } });
+      reward: Number(val('tr-' + id)), url: val('tu-' + id), chatId: val('tc-' + id), daily: chk('tdaily-' + id), active: chk('tactive-' + id) } });
   });
   document.querySelectorAll('[data-deltask]').forEach(b => b.onclick = () =>
     adminAction({ action: 'deleteTask', taskId: b.dataset.deltask }));
   on('addTask', () =>
     adminAction({ action: 'saveTask', task: { title: val('nt-title'), description: val('nt-desc'),
-      reward: Number(val('nt-reward')), url: val('nt-url'), daily: chk('nt-daily'), active: true } }));
+      reward: Number(val('nt-reward')), url: val('nt-url'), chatId: val('nt-chat'), daily: chk('nt-daily'), active: true } }));
   document.querySelectorAll('[data-saveminer]').forEach(b => b.onclick = () => {
     const id = b.dataset.saveminer;
     adminAction({ action: 'saveMiner', miner: { id, name: val('mn-' + id), price: Number(val('mp-' + id)),
