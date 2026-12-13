@@ -351,146 +351,295 @@ async function renderAdminLogin() {
   };
 }
 
-function renderAdmin() {
-  const d = adminData, s = d.settings, st = d.stats;
-  $app.innerHTML = `<div class="admin">
-    <div class="topbar"><b>🛡️ অ্যাডমিন প্যানেল</b>
-      <button class="btn small ghost" id="backBtn">← অ্যাপ</button></div>
-    <p class="muted">${d.demoMode ? '⚠️ ডেমো মোড (BOT_TOKEN নেই)' : '✅ Telegram মোড'} • ডাটাবেস: ${d.storeMode === 'postgres' ? 'PostgreSQL' : 'লোকাল ফাইল (ডেমো)'}</p>
-    <div class="grid" style="margin-top:12px">
-      <div class="stat"><div class="v">${st.totalUsers}</div><div class="muted">মোট ইউজার</div></div>
-      <div class="stat"><div class="v">${st.verifiedUsers}</div><div class="muted">Verify করেছে</div></div>
-      <div class="stat"><div class="v">${fmt(st.totalBalances)}</div><div class="muted">মোট ব্যালেন্স (${esc(s.coinName)})</div></div>
-      <div class="stat"><div class="v">${st.pendingWithdraws}</div><div class="muted">পেন্ডিং Withdraw</div></div>
-      <div class="stat"><div class="v">${st.referralsCounted}</div><div class="muted">রেফারেল Count হয়েছে</div></div>
-      <div class="stat"><div class="v">${st.referralsPending}</div><div class="muted">রেফারেল পেন্ডিং</div></div>
+/* ---------- professional admin dashboard ---------- */
+let adminSection = 'dashboard';
+let wdFilter = 'pending', wdSearch = '';
+let userSearch = '', userFilter = 'all', expandedUser = null;
+const ADMIN_MENU = [
+  ['dashboard', '📊', 'Dashboard'], ['withdraw', '💸', 'Withdraw'],
+  ['users', '👥', 'Users'], ['tasks', '📋', 'Tasks'],
+  ['channels', '📣', 'Channels'], ['miners', '⛏️', 'Miners'],
+  ['refer', '🎯', 'Refer & Bonus'], ['staff', '🛡️', 'Staff & Admin'],
+  ['settings', '⚙️', 'Settings'],
+];
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+
+function adminStats(d) {
+  const today = dayKey(Date.now());
+  const pending = d.withdrawRequests.filter(w => w.status === 'pending');
+  return {
+    newToday: d.users.filter(u => dayKey(u.createdAt) === today).length,
+    pendingCount: pending.length,
+    pendingAmount: pending.reduce((s, w) => s + w.amount, 0),
+    totalPaid: d.withdrawRequests.filter(w => w.status === 'approved').reduce((s, w) => s + w.amount, 0),
+    tasksDone: d.stats.tasksDoneTotal ?? d.users.reduce((s, u) => s + u.tasks.done, 0),
+  };
+}
+
+function wdRow(w, s) {
+  return `<div class="acard">
+    <div class="row"><span class="grow"><b>${esc(w.userName)}</b><br>
+      <span class="amuted">${esc(w.wallet)} • ${new Date(w.createdAt).toLocaleString()}</span></span>
+      <b style="color:#7c3aed">${fmt(w.amount)} ${esc(s.coinName)}</b></div>
+    ${w.status === 'pending'
+      ? `<div class="row" style="margin-top:10px">
+           <button class="abtn green grow" data-wd-approve="${w.id}">✅ অনুমোদন</button>
+           <button class="abtn red grow" data-wd-reject="${w.id}">❌ বাতিল</button></div>`
+      : `<span class="apill ${w.status === 'approved' ? 'green' : 'red'}">${w.status === 'approved' ? '✅ Paid' : '❌ Rejected'}</span>`}
+  </div>`;
+}
+
+function adminDashboard(d) {
+  const s = d.settings, st = d.stats, x = adminStats(d);
+  const cards = [
+    ['linear-gradient(135deg,#7c3aed,#5b21b6)', '👥 Total Users', st.totalUsers],
+    ['linear-gradient(135deg,#22c55e,#15803d)', '✅ Verified', st.verifiedUsers],
+    ['linear-gradient(135deg,#3b82f6,#1d4ed8)', '🆕 আজ নতুন', x.newToday],
+    ['linear-gradient(135deg,#f97316,#c2410c)', '⏳ Pending Withdraw', `${x.pendingCount} (${fmt(x.pendingAmount)})`],
+    ['linear-gradient(135deg,#ec4899,#be185d)', '💰 User Balance', fmt(st.totalBalances)],
+    ['linear-gradient(135deg,#14b8a6,#0f766e)', '💸 Total Paid', fmt(x.totalPaid)],
+    ['linear-gradient(135deg,#6366f1,#4338ca)', '🎯 Referral Counted', st.referralsCounted],
+    ['linear-gradient(135deg,#64748b,#334155)', '📋 Tasks Done', x.tasksDone],
+  ];
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400000);
+    days.push({ label: String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0'),
+      n: d.users.filter(u => dayKey(u.createdAt) === dayKey(dt.getTime())).length });
+  }
+  const max = Math.max(1, ...days.map(v => v.n));
+  const pending = d.withdrawRequests.filter(w => w.status === 'pending');
+  const channelsSet = s.verify.cards.some(c => c.visible && (c.link || c.handle));
+  const checklist = [
+    [!d.demoMode, 'Bot কানেক্টেড (Telegram মোড)'],
+    [!!s.ownerTelegramId, 'Owner সেট আছে'],
+    [channelsSet, 'Required Channel সেট আছে'],
+    [d.tasks.some(t => t.active), 'Active Task আছে'],
+    [true, 'অ্যাপ লাইভ আছে'],
+  ];
+  return `
+  <div class="astatgrid">${cards.map(c => `
+    <div class="astat" style="background:${c[0]}"><div class="alabel">${c[1]}</div>
+    <div class="avalue">${c[2]}</div></div>`).join('')}</div>
+  <div class="acard"><h3>নতুন ইউজার (শেষ ৭ দিন)</h3>
+    <div class="achart">${days.map(v => `
+      <div class="abarwrap"><div class="abarval">${v.n}</div>
+      <div class="abar" style="height:${Math.max(4, Math.round(v.n / max * 90))}px"></div>
+      <div class="abarlabel">${v.label}</div></div>`).join('')}</div></div>
+  <div class="acard"><h3>⏳ Pending Withdraw</h3>
+    ${pending.length ? pending.map(w => wdRow(w, s)).join('')
+      : '<p class="amuted">কোনো পেন্ডিং রিকোয়েস্ট নেই 🎉</p>'}</div>
+  <div class="acard"><h3>Setup Checklist</h3>
+    ${checklist.map(c => `<div class="acheck"><span class="acheckic ${c[0] ? 'ok' : 'warn'}">${c[0] ? '✓' : '!'}</span>${c[1]}</div>`).join('')}
+    <p class="amuted" style="margin-top:8px">${d.demoMode ? '⚠️ ডেমো মোড (BOT_TOKEN নেই)' : '✅ Telegram মোড'} • ডাটাবেস: ${d.storeMode === 'postgres' ? 'PostgreSQL' : 'লোকাল ফাইল (ডেমো)'}</p></div>`;
+}
+
+function adminWithdraw(d) {
+  const s = d.settings;
+  const pills = [['pending', '⏳ Pending'], ['approved', '✅ Paid'], ['rejected', '❌ Rejected'], ['all', 'সব']];
+  let list = d.withdrawRequests.filter(w => wdFilter === 'all' || w.status === wdFilter);
+  if (wdSearch) list = list.filter(w => (w.userName + ' ' + w.wallet + ' ' + w.id).toLowerCase().includes(wdSearch.toLowerCase()));
+  return `<div class="apills">${pills.map(p =>
+      `<button class="apillbtn ${wdFilter === p[0] ? 'on' : ''}" data-wdfilter="${p[0]}">${p[1]}</button>`).join('')}</div>
+    <input class="ainput" id="wdSearch" placeholder="🔍 ID / নাম খুঁজুন" value="${esc(wdSearch)}">
+    ${list.length ? list.map(w => wdRow(w, s)).join('') : '<div class="acard amuted">কোনো রিকোয়েস্ট নেই</div>'}
+    <p class="amuted">অনুমোদন মানে শুধু রেকর্ড — আসল ক্রিপ্টো আপনাকেই ওয়ালেটে পাঠাতে হবে।</p>`;
+}
+
+function userDetails(u, d) {
+  const s = d.settings;
+  return `<div class="adetails">
+    <div class="amuted">
+      কোড: <b>${esc(u.referralCode)}</b> • Telegram ID: ${esc(u.telegramId || '—')} • @${esc(u.username || '—')}<br>
+      রেফার করেছে: ${esc(u.referredByName || 'কেউ না')} ${u.referredByName ? (u.referralCounted ? '(Count হয়েছে ✓)' : '(পেন্ডিং)') : ''}<br>
+      মোট আয়: ${fmt(u.totalEarned)} • রেফারেল আয়: ${fmt(u.referralEarnings)} • ওয়ালেট: ${esc(u.wallet || '—')}<br>
+      Verify: ${u.verified ? 'হ্যাঁ ✓' : 'না'} • যোগ দিয়েছে: ${new Date(u.createdAt).toLocaleString()}
     </div>
+    ${u.referred.length ? `<div style="margin-top:8px"><b>যাদের রেফার করেছে:</b>
+      ${u.referred.map(f => `<div class="amuted">• ${esc(f.name)} — ${f.counted ? 'Count ✓' : 'পেন্ডিং'} • টাস্ক ${f.tasks.done}/${f.tasks.total} • আয় ${fmt(f.earnedFromThem)}</div>`).join('')}</div>` : ''}
+    <label class="alabel2">ব্যালেন্স যোগ/কাটা (+/-)</label>
+    <div class="row"><input class="ainput grow" id="adj-${u.id}" type="number" placeholder="যেমন 1000 বা -500">
+      <button class="abtn" data-adj="${u.id}">প্রয়োগ</button></div>
+    <label class="alabel2">রেফারার বদল (কোড দিন, খালি রাখলে সরিয়ে দেবে)</label>
+    <div class="row"><input class="ainput grow" id="ref-${u.id}" placeholder="রেফারেল কোড">
+      <button class="abtn" data-ref="${u.id}">বদলান</button></div>
+    <label class="alabel2">ফ্রি মাইনার দিন</label>
+    <div class="row"><select class="ainput grow" id="miner-${u.id}">${d.miners.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>
+      <button class="abtn" data-grant="${u.id}">দিন</button></div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <button class="abtn ghost" data-ban="${u.id}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'আনব্যান' : 'ব্যান'}</button>
+      ${u.isOwner ? '<span class="apill purple">👑 Owner</span>' : `<button class="abtn ghost" data-admin="${u.id}" data-val="${u.isAdmin ? 0 : 1}">${u.isAdmin ? 'অ্যাডমিন সরান' : 'অ্যাডমিন দিন'}</button>`}
+      <button class="abtn ghost" data-verify="${u.id}" data-val="${u.verified ? 0 : 1}">${u.verified ? 'Verify রিসেট' : 'Verify করে দিন'}</button>
+      <button class="abtn ghost" data-resetmine="${u.id}">মাইনিং রিসেট</button>
+      <button class="abtn ghost" data-del="${u.id}" style="color:#dc2626">ইউজার মুছুন</button>
+    </div></div>`;
+}
 
-    <h2>💸 Withdraw অনুরোধ</h2>
-    ${d.withdrawRequests.length ? d.withdrawRequests.map(w => `
-      <div class="card row"><span class="grow"><b>${esc(w.userName)}</b> — ${fmt(w.amount)} ${esc(s.coinName)}
-        <br><span class="muted">${esc(w.wallet)} • ${new Date(w.createdAt).toLocaleString()}</span></span>
-        ${w.status === 'pending'
-          ? `<button class="btn small" data-wd-approve="${w.id}">অনুমোদন</button>
-             <button class="btn small ghost" data-wd-reject="${w.id}">বাতিল</button>`
-          : `<span class="badge ${w.status === 'approved' ? 'green' : ''}">${esc(w.status)}</span>`}
-      </div>`).join('') : '<div class="card muted">কোনো অনুরোধ নেই</div>'}
-    <p class="muted">অনুমোদন মানে শুধু রেকর্ড — আসল ক্রিপ্টো আপনাকেই ওয়ালেটে পাঠাতে হবে।</p>
+function adminUsers(d) {
+  const s = d.settings;
+  const pills = [['all', 'সব'], ['verified', '✅ Verified'], ['unverified', '⏳ Unverified'], ['banned', '🚫 Banned'], ['top', '🏆 Top Balance']];
+  let list = [...d.users];
+  if (userFilter === 'verified') list = list.filter(u => u.verified);
+  else if (userFilter === 'unverified') list = list.filter(u => !u.verified);
+  else if (userFilter === 'banned') list = list.filter(u => u.banned);
+  else if (userFilter === 'top') list = list.sort((a, b) => b.balance - a.balance);
+  if (userSearch) {
+    const q = userSearch.toLowerCase();
+    list = list.filter(u => (u.name + ' ' + (u.username || '') + ' ' + (u.telegramId || '') + ' ' + u.referralCode).toLowerCase().includes(q));
+  }
+  return `<div class="row"><input class="ainput grow" id="userSearch" placeholder="🔍 ID / username / নাম খুঁজুন" value="${esc(userSearch)}">
+      <button class="abtn" id="userSearchBtn">Search</button></div>
+    <div class="apills">${pills.map(p =>
+      `<button class="apillbtn ${userFilter === p[0] ? 'on' : ''}" data-userfilter="${p[0]}">${p[1]}</button>`).join('')}</div>
+    <p class="amuted" style="margin-bottom:10px">মোট ${list.length} জন ইউজার</p>
+    ${list.length ? list.map(u => `<div class="acard">
+      <div class="row"><span class="grow"><b>${esc(u.name)}</b> ${u.banned ? '🚫' : ''} ${u.isOwner ? '👑' : u.isAdmin ? '🛡️' : ''}
+        ${u.verified ? '<span class="apill green">Verified</span>' : '<span class="apill orange">Unverified</span>'}<br>
+        <span class="amuted">ID: ${esc(u.telegramId || '—')} • @${esc(u.username || '—')} • রেফার ${u.referred.length} জন • টাস্ক ${u.tasks.done}/${u.tasks.total}</span></span>
+        <span style="text-align:right"><b style="color:#7c3aed">${fmt(u.balance)}</b><br><span class="amuted">${esc(s.coinName)}</span></span></div>
+      <button class="abtn ghost" style="margin-top:10px;width:100%" data-details="${u.id}">${expandedUser === u.id ? '▲ বন্ধ করুন' : '▼ Details'}</button>
+      ${expandedUser === u.id ? userDetails(u, d) : ''}
+    </div>`).join('') : '<div class="acard amuted">কোনো ইউজার পাওয়া যায়নি</div>'}`;
+}
 
-    <h2>👥 ইউজারসমূহ (${d.users.length})</h2>
-    ${d.users.map(u => `
-    <details>
-      <summary>${esc(u.name)} ${u.banned ? '🚫' : ''} — ${fmt(u.balance)} ${esc(s.coinName)}
-        <span class="muted">• টাস্ক ${u.tasks.done}/${u.tasks.total} • রেফার করেছে ${u.referred.length} জন</span></summary>
-      <div style="margin-top:10px" class="muted">
-        কোড: <b>${esc(u.referralCode)}</b> • Telegram ID: ${esc(u.telegramId || '—')} • @${esc(u.username || '—')}<br>
-        রেফার করেছে: ${esc(u.referredByName || 'কেউ না')} ${u.referredByName ? (u.referralCounted ? '(Count হয়েছে ✓)' : '(পেন্ডিং)') : ''}<br>
-        মোট আয়: ${fmt(u.totalEarned)} • রেফারেল আয়: ${fmt(u.referralEarnings)} • ওয়ালেট: ${esc(u.wallet || '—')}<br>
-        Verify: ${u.verified ? 'হ্যাঁ ✓' : 'না'} • যোগ দিয়েছে: ${new Date(u.createdAt).toLocaleString()}
-      </div>
-      ${u.referred.length ? `<div style="margin-top:8px"><b>যাদের রেফার করেছে:</b>
-        ${u.referred.map(f => `<div class="muted">• ${esc(f.name)} — ${f.counted ? 'Count ✓' : 'পেন্ডিং'} • টাস্ক ${f.tasks.done}/${f.tasks.total} • আয় ${fmt(f.earnedFromThem)}</div>`).join('')}</div>` : ''}
-      <label>ব্যালেন্স যোগ/কাটা (+/-)</label>
-      <div class="row"><input id="adj-${u.id}" type="number" placeholder="যেমন 1000 বা -500">
-        <button class="btn small" data-adj="${u.id}">প্রয়োগ</button></div>
-      <label>রেফারার বদল (কোড দিন, খালি রাখলে সরিয়ে দেবে)</label>
-      <div class="row"><input id="ref-${u.id}" placeholder="রেফারেল কোড">
-        <button class="btn small" data-ref="${u.id}">বদলান</button></div>
-      <label>ফ্রি মাইনার দিন</label>
-      <div class="row"><select id="miner-${u.id}">${d.miners.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>
-        <button class="btn small" data-grant="${u.id}">দিন</button></div>
-      <div class="row" style="margin-top:12px;flex-wrap:wrap">
-        <button class="btn small ghost" data-ban="${u.id}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'আনব্যান' : 'ব্যান'}</button>
-        ${u.isOwner ? '<span class="badge">👑 Owner</span>' : `<button class="btn small ghost" data-admin="${u.id}" data-val="${u.isAdmin ? 0 : 1}">${u.isAdmin ? 'অ্যাডমিন সরান' : 'অ্যাডমিন দিন'}</button>`}
-        <button class="btn small ghost" data-verify="${u.id}" data-val="${u.verified ? 0 : 1}">${u.verified ? 'Verify রিসেট' : 'Verify করে দিন'}</button>
-        <button class="btn small ghost" data-resetmine="${u.id}">মাইনিং রিসেট</button>
-        <button class="btn small ghost" data-del="${u.id}" style="color:#f87171">ইউজার মুছুন</button>
-      </div>
-    </details>`).join('') || '<div class="card muted">এখনো কোনো ইউজার নেই</div>'}
-
-    <h2>🔗 রেফারেল ইতিহাস</h2>
-    <div class="card"><table><tr><th>কে</th><th>কাকে</th><th>ধরন</th><th>পরিমাণ</th><th>সময়</th></tr>
-    ${d.referralEvents.map(e => `<tr><td>${esc(e.referrerName)}</td><td>${esc(e.referredName)}</td>
-      <td>${e.type === 'joined' ? 'যোগ দিয়েছে' : e.type === 'counted' ? 'Count ✓' : 'কমিশন'}</td>
-      <td>${fmt(e.amount)}</td><td>${new Date(e.createdAt).toLocaleString()}</td></tr>`).join('')}
-    </table></div>
-
-    <h2>📋 টাস্কসমূহ</h2>
-    ${d.tasks.map(t => `
-    <details><summary>${esc(t.title)} — +${fmt(t.reward)} ${t.active ? '' : '(বন্ধ)'} ${t.daily ? '(Daily)' : ''}</summary>
-      <label>নাম</label><input id="tt-${t.id}" value="${esc(t.title)}">
-      <label>বিবরণ</label><input id="td-${t.id}" value="${esc(t.description || '')}">
-      <label>রিওয়ার্ড</label><input id="tr-${t.id}" type="number" value="${t.reward}">
-      <label>লিংক (URL)</label><input id="tu-${t.id}" value="${esc(t.url || '')}">
-      <label><input type="checkbox" id="tdaily-${t.id}" ${t.daily ? 'checked' : ''} style="width:auto"> Daily টাস্ক</label>
-      <label><input type="checkbox" id="tactive-${t.id}" ${t.active ? 'checked' : ''} style="width:auto"> চালু আছে</label>
+function adminTasks(d) {
+  return `${d.tasks.map(t => `
+    <details class="acard"><summary>${esc(t.title)} — +${fmt(t.reward)} ${t.active ? '' : '(বন্ধ)'} ${t.daily ? '(Daily)' : ''}</summary>
+      <label class="alabel2">নাম</label><input class="ainput" id="tt-${t.id}" value="${esc(t.title)}">
+      <label class="alabel2">বিবরণ</label><input class="ainput" id="td-${t.id}" value="${esc(t.description || '')}">
+      <label class="alabel2">রিওয়ার্ড</label><input class="ainput" id="tr-${t.id}" type="number" value="${t.reward}">
+      <label class="alabel2">লিংক (URL)</label><input class="ainput" id="tu-${t.id}" value="${esc(t.url || '')}">
+      <label class="achecklbl"><input type="checkbox" id="tdaily-${t.id}" ${t.daily ? 'checked' : ''}> Daily টাস্ক</label>
+      <label class="achecklbl"><input type="checkbox" id="tactive-${t.id}" ${t.active ? 'checked' : ''}> চালু আছে</label>
       <div class="row" style="margin-top:10px">
-        <button class="btn small" data-savetask="${t.id}">সেভ</button>
-        <button class="btn small ghost" data-deltask="${t.id}" style="color:#f87171">মুছুন</button></div>
+        <button class="abtn" data-savetask="${t.id}">সেভ</button>
+        <button class="abtn ghost" data-deltask="${t.id}" style="color:#dc2626">মুছুন</button></div>
     </details>`).join('')}
-    <details><summary>➕ নতুন টাস্ক যোগ করুন</summary>
-      <label>নাম</label><input id="nt-title">
-      <label>বিবরণ</label><input id="nt-desc">
-      <label>রিওয়ার্ড</label><input id="nt-reward" type="number" value="200">
-      <label>লিংক (URL)</label><input id="nt-url">
-      <label><input type="checkbox" id="nt-daily" style="width:auto"> Daily টাস্ক</label>
-      <button class="btn small" id="addTask" style="margin-top:10px">যোগ করুন</button>
-    </details>
+    <details class="acard"><summary>➕ নতুন টাস্ক যোগ করুন</summary>
+      <label class="alabel2">নাম</label><input class="ainput" id="nt-title">
+      <label class="alabel2">বিবরণ</label><input class="ainput" id="nt-desc">
+      <label class="alabel2">রিওয়ার্ড</label><input class="ainput" id="nt-reward" type="number" value="200">
+      <label class="alabel2">লিংক (URL)</label><input class="ainput" id="nt-url">
+      <label class="achecklbl"><input type="checkbox" id="nt-daily"> Daily টাস্ক</label>
+      <button class="abtn" id="addTask" style="margin-top:10px">যোগ করুন</button>
+    </details>`;
+}
 
-    <h2>⚙️ মাইনারসমূহ</h2>
-    ${d.miners.map(m => `
-    <details><summary>${esc(m.name)} — দাম ${fmt(m.price)}, +${fmt(m.rate)}/ঘণ্টা ${m.active ? '' : '(বন্ধ)'}</summary>
-      <label>নাম</label><input id="mn-${m.id}" value="${esc(m.name)}">
-      <label>দাম</label><input id="mp-${m.id}" type="number" value="${m.price}">
-      <label>স্পিড (+/ঘণ্টা)</label><input id="mr-${m.id}" type="number" value="${m.rate}">
-      <label><input type="checkbox" id="mactive-${m.id}" ${m.active ? 'checked' : ''} style="width:auto"> চালু আছে</label>
-      <div class="row" style="margin-top:10px">
-        <button class="btn small" data-saveminer="${m.id}">সেভ</button>
-        <button class="btn small ghost" data-delminer="${m.id}" style="color:#f87171">মুছুন</button></div>
-    </details>`).join('')}
-    <details><summary>➕ নতুন মাইনার যোগ করুন</summary>
-      <label>নাম</label><input id="nm-name">
-      <label>দাম</label><input id="nm-price" type="number" value="1000">
-      <label>স্পিড (+/ঘণ্টা)</label><input id="nm-rate" type="number" value="100">
-      <button class="btn small" id="addMiner" style="margin-top:10px">যোগ করুন</button>
-    </details>
-
-    <h2>✅ Verify স্ক্রিন সেটিংস</h2>
-    <div class="card">
-      <label><input type="checkbox" id="v-enabled" ${s.verify.enabled ? 'checked' : ''} style="width:auto"> Verify গেট চালু</label>
-      <label>Welcome শিরোনাম</label><input id="v-wtitle" value="${esc(s.verify.welcomeTitle)}">
-      <label>Welcome লেখা</label><input id="v-wtext" value="${esc(s.verify.welcomeText)}">
-      <label>বাটনের লেখা</label><input id="v-btn" value="${esc(s.verify.buttonText)}">
-      <label>নিচের লেখা</label><input id="v-footer" value="${esc(s.verify.footerText)}">
+function adminChannels(d) {
+  const s = d.settings;
+  return `<div class="acard"><h3>📣 Required Channels</h3>
+      <label class="achecklbl"><input type="checkbox" id="v-enabled" ${s.verify.enabled ? 'checked' : ''}> Verify গেট চালু</label>
+      <label class="alabel2">Welcome শিরোনাম</label><input class="ainput" id="v-wtitle" value="${esc(s.verify.welcomeTitle)}">
+      <label class="alabel2">Welcome লেখা</label><input class="ainput" id="v-wtext" value="${esc(s.verify.welcomeText)}">
+      <label class="alabel2">বাটনের লেখা</label><input class="ainput" id="v-btn" value="${esc(s.verify.buttonText)}">
+      <label class="alabel2">নিচের লেখা</label><input class="ainput" id="v-footer" value="${esc(s.verify.footerText)}">
       ${s.verify.cards.map((c, i) => `
-        <div style="border-top:1px solid #2c2760;margin-top:14px;padding-top:8px">
+        <div style="border-top:1px solid #e9e4ff;margin-top:14px;padding-top:8px">
           <b>কার্ড ${i + 1}</b>
-          <label>নাম</label><input id="vc-title-${i}" value="${esc(c.title)}">
-          <label>Handle (যেমন @YourChannel)</label><input id="vc-handle-${i}" value="${esc(c.handle || '')}">
-          <label>জয়েন লিংক (https://t.me/...)</label><input id="vc-link-${i}" value="${esc(c.link || '')}">
-          <label>Chat ID (ঐচ্ছিক, যেমন -1001234567890 — আসল যাচাইয়ের জন্য)</label><input id="vc-chat-${i}" value="${esc(c.chatId || '')}">
-          <label><input type="checkbox" id="vc-vis-${i}" ${c.visible ? 'checked' : ''} style="width:auto"> দেখানো হবে</label>
+          <label class="alabel2">নাম</label><input class="ainput" id="vc-title-${i}" value="${esc(c.title)}">
+          <label class="alabel2">Handle (যেমন @YourChannel)</label><input class="ainput" id="vc-handle-${i}" value="${esc(c.handle || '')}">
+          <label class="alabel2">জয়েন লিংক (https://t.me/...)</label><input class="ainput" id="vc-link-${i}" value="${esc(c.link || '')}">
+          <label class="alabel2">Chat ID (ঐচ্ছিক, যেমন -1001234567890 — আসল যাচাইয়ের জন্য)</label><input class="ainput" id="vc-chat-${i}" value="${esc(c.chatId || '')}">
+          <label class="achecklbl"><input type="checkbox" id="vc-vis-${i}" ${c.visible ? 'checked' : ''}> দেখানো হবে</label>
         </div>`).join('')}
-      <button class="btn" id="saveVerify" style="margin-top:14px">Verify সেটিংস সেভ করুন</button>
-      <p class="muted" style="margin-top:8px">আসল জয়েন-যাচাইয়ের জন্য বটকে ওই চ্যানেল/গ্রুপে অ্যাডমিন করতে হবে।</p>
-    </div>
+      <button class="abtn" id="saveVerify" style="margin-top:14px;width:100%">Verify সেটিংস সেভ করুন</button>
+      <p class="amuted" style="margin-top:8px">আসল জয়েন-যাচাইয়ের জন্য বটকে ওই চ্যানেল/গ্রুপে অ্যাডমিন করতে হবে।</p>
+    </div>`;
+}
 
-    <h2>⚙️ সাধারণ সেটিংস</h2>
-    <div class="card">
-      <label>অ্যাপের নাম</label><input id="s-title" value="${esc(s.appTitle)}">
-      <label>ট্যাগলাইন</label><input id="s-tagline" value="${esc(s.tagline)}">
-      <label>কয়েনের নাম</label><input id="s-coin" value="${esc(s.coinName)}">
-      <label>মাইনিং স্পিড (প্রতি ঘণ্টা)</label><input id="s-rate" type="number" value="${s.miningRate}">
-      <label>Cycle (ঘণ্টা)</label><input id="s-cycle" type="number" value="${s.cycleHours}">
-      <label>জয়েন বোনাস (নতুন ইউজার)</label><input id="s-join" type="number" value="${s.joinBonus}">
-      <label>রেফারেল বোনাস (সব টাস্ক শেষ হলে)</label><input id="s-refbonus" type="number" value="${s.referralBonus}">
-      <label>কমিশন %</label><input id="s-comm" type="number" value="${s.commissionPercent}">
-      <label>সর্বনিম্ন Withdraw</label><input id="s-wdmin" type="number" value="${s.withdrawMin}">
-      <label>বট লিংক (https://t.me/YourBot)</label><input id="s-botlink" value="${esc(s.botLink || '')}">
-      <label>ঘোষণা (খালি রাখলে দেখাবে না)</label><input id="s-ann" value="${esc(s.announcement || '')}">
-      <label><input type="checkbox" id="s-maint" ${s.maintenance ? 'checked' : ''} style="width:auto"> মেইনটেন্যান্স মোড</label>
-      <button class="btn" id="saveSettings" style="margin-top:14px">সেটিংস সেভ করুন</button>
+function adminMiners(d) {
+  return `${d.miners.map(m => `
+    <details class="acard"><summary>${esc(m.name)} — দাম ${fmt(m.price)}, +${fmt(m.rate)}/ঘণ্টা ${m.active ? '' : '(বন্ধ)'}</summary>
+      <label class="alabel2">নাম</label><input class="ainput" id="mn-${m.id}" value="${esc(m.name)}">
+      <label class="alabel2">দাম</label><input class="ainput" id="mp-${m.id}" type="number" value="${m.price}">
+      <label class="alabel2">স্পিড (+/ঘণ্টা)</label><input class="ainput" id="mr-${m.id}" type="number" value="${m.rate}">
+      <label class="achecklbl"><input type="checkbox" id="mactive-${m.id}" ${m.active ? 'checked' : ''}> চালু আছে</label>
+      <div class="row" style="margin-top:10px">
+        <button class="abtn" data-saveminer="${m.id}">সেভ</button>
+        <button class="abtn ghost" data-delminer="${m.id}" style="color:#dc2626">মুছুন</button></div>
+    </details>`).join('')}
+    <details class="acard"><summary>➕ নতুন মাইনার যোগ করুন</summary>
+      <label class="alabel2">নাম</label><input class="ainput" id="nm-name">
+      <label class="alabel2">দাম</label><input class="ainput" id="nm-price" type="number" value="1000">
+      <label class="alabel2">স্পিড (+/ঘণ্টা)</label><input class="ainput" id="nm-rate" type="number" value="100">
+      <button class="abtn" id="addMiner" style="margin-top:10px">যোগ করুন</button>
+    </details>`;
+}
+
+function adminRefer(d) {
+  const s = d.settings;
+  return `<div class="acard"><h3>🎯 Refer & Bonus সেটিংস</h3>
+      <label class="alabel2">জয়েন বোনাস (নতুন ইউজার)</label><input class="ainput" id="s-join" type="number" value="${s.joinBonus}">
+      <label class="alabel2">রেফারেল বোনাস (সব টাস্ক শেষ হলে)</label><input class="ainput" id="s-refbonus" type="number" value="${s.referralBonus}">
+      <label class="alabel2">কমিশন %</label><input class="ainput" id="s-comm" type="number" value="${s.commissionPercent}">
+      <button class="abtn" id="saveRefer" style="margin-top:14px;width:100%">সেভ করুন</button></div>
+    <div class="acard"><h3>🔗 রেফারেল ইতিহাস</h3>
+      <div style="overflow-x:auto"><table class="atable"><tr><th>কে</th><th>কাকে</th><th>ধরন</th><th>পরিমাণ</th><th>সময়</th></tr>
+      ${d.referralEvents.map(e => `<tr><td>${esc(e.referrerName)}</td><td>${esc(e.referredName)}</td>
+        <td>${e.type === 'joined' ? 'যোগ দিয়েছে' : e.type === 'counted' ? 'Count ✓' : 'কমিশন'}</td>
+        <td>${fmt(e.amount)}</td><td>${new Date(e.createdAt).toLocaleString()}</td></tr>`).join('')}
+      </table></div>
+      ${d.referralEvents.length ? '' : '<p class="amuted">এখনো কোনো রেফারেল নেই</p>'}</div>`;
+}
+
+function adminStaff(d) {
+  const staff = d.users.filter(u => u.isOwner || u.isAdmin);
+  return `<div class="acard"><h3>🛡️ Staff & Admin</h3>
+    ${staff.length ? staff.map(u => `<div class="row" style="padding:10px 0;border-bottom:1px solid #f0ebff">
+        <span class="grow"><b>${esc(u.name)}</b><br><span class="amuted">ID: ${esc(u.telegramId || '—')} • @${esc(u.username || '—')}</span></span>
+        <span class="apill ${u.isOwner ? 'purple' : 'green'}">${u.isOwner ? '👑 Owner' : '🛡️ Admin'}</span></div>`).join('')
+      : '<p class="amuted">এখনো Owner সেট হয়নি — প্রথম PIN লগইনেই Owner সেট হবে।</p>'}
+    <p class="amuted" style="margin-top:12px">কাউকে অ্যাডমিন দিতে: 👥 Users → ওই ইউজারের Details → "অ্যাডমিন দিন"। অ্যাডমিন শুধু শিল্ড আইকন দেখবে এবং PIN দিয়ে প্যানেলে ঢুকতে পারবে।</p></div>`;
+}
+
+function adminSettings(d) {
+  const s = d.settings;
+  return `<div class="acard"><h3>⚙️ সাধারণ সেটিংস</h3>
+      <label class="alabel2">অ্যাপের নাম</label><input class="ainput" id="s-title" value="${esc(s.appTitle)}">
+      <label class="alabel2">ট্যাগলাইন</label><input class="ainput" id="s-tagline" value="${esc(s.tagline)}">
+      <label class="alabel2">কয়েনের নাম</label><input class="ainput" id="s-coin" value="${esc(s.coinName)}">
+      <label class="alabel2">মাইনিং স্পিড (প্রতি ঘণ্টা)</label><input class="ainput" id="s-rate" type="number" value="${s.miningRate}">
+      <label class="alabel2">Cycle (ঘণ্টা)</label><input class="ainput" id="s-cycle" type="number" value="${s.cycleHours}">
+      <label class="alabel2">সর্বনিম্ন Withdraw</label><input class="ainput" id="s-wdmin" type="number" value="${s.withdrawMin}">
+      <label class="alabel2">বট লিংক (https://t.me/YourBot)</label><input class="ainput" id="s-botlink" value="${esc(s.botLink || '')}">
+      <label class="alabel2">ঘোষণা (খালি রাখলে দেখাবে না)</label><input class="ainput" id="s-ann" value="${esc(s.announcement || '')}">
+      <label class="achecklbl"><input type="checkbox" id="s-maint" ${s.maintenance ? 'checked' : ''}> মেইনটেন্যান্স মোড</label>
+      <button class="abtn" id="saveSettings" style="margin-top:14px;width:100%">সেটিংস সেভ করুন</button>
+    </div>`;
+}
+
+function renderAdmin() {
+  const d = adminData;
+  const me = (state && state.me) || {};
+  const role = me.isOwner ? '👑 Owner' : me.isAdmin ? '🛡️ Admin' : '👑 Owner';
+  const title = (ADMIN_MENU.find(m => m[0] === adminSection) || ADMIN_MENU[0]);
+  const body = adminSection === 'withdraw' ? adminWithdraw(d)
+    : adminSection === 'users' ? adminUsers(d)
+    : adminSection === 'tasks' ? adminTasks(d)
+    : adminSection === 'channels' ? adminChannels(d)
+    : adminSection === 'miners' ? adminMiners(d)
+    : adminSection === 'refer' ? adminRefer(d)
+    : adminSection === 'staff' ? adminStaff(d)
+    : adminSection === 'settings' ? adminSettings(d)
+    : adminDashboard(d);
+  $app.innerHTML = `<div class="adminwrap">
+    <div class="atopbar">
+      <button class="ahamb" id="hambBtn">☰</button>
+      <b class="atitle">${title[1]} ${title[2]}</b>
+      <span class="apill purple">${role}</span>
     </div>
+    <div class="abody">${body}</div>
+    <div class="aoverlay" id="aOverlay"></div>
+    <aside class="asidebar" id="aSidebar">
+      <div class="asidehead"><div class="asidelogo">⛏️</div>
+        <div><b>Mining App</b><div class="asidesub">Control Panel</div></div></div>
+      <nav>${ADMIN_MENU.map(m =>
+        `<button class="amenu ${adminSection === m[0] ? 'on' : ''}" data-section="${m[0]}"><span>${m[1]}</span>${m[2]}</button>`).join('')}</nav>
+      <div class="asidefoot">
+        <button class="amenu" id="backBtn"><span>↩</span>অ্যাপে ফিরুন</button>
+        <button class="amenu" id="logoutBtn"><span>🚪</span>Logout</button>
+      </div>
+    </aside>
   </div>`;
   bindAdmin();
 }
@@ -498,10 +647,38 @@ function renderAdmin() {
 function bindAdmin() {
   const val = id => document.getElementById(id).value;
   const chk = id => document.getElementById(id).checked;
-  document.getElementById('backBtn').onclick = async () => {
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  const sidebar = document.getElementById('aSidebar');
+  const overlay = document.getElementById('aOverlay');
+  const closeSide = () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); };
+  on('hambBtn', () => { sidebar.classList.add('open'); overlay.classList.add('show'); });
+  overlay.onclick = closeSide;
+  document.querySelectorAll('[data-section]').forEach(b => b.onclick = () => {
+    adminSection = b.dataset.section; renderAdmin();
+  });
+  on('backBtn', async () => {
     try { state = (await userApi('/api/state')).state; } catch {}
     render();
+  });
+  on('logoutBtn', () => {
+    adminToken = ''; sessionStorage.removeItem('adminToken');
+    render();
+  });
+  document.querySelectorAll('[data-wdfilter]').forEach(b => b.onclick = () => { wdFilter = b.dataset.wdfilter; renderAdmin(); });
+  const wds = document.getElementById('wdSearch');
+  if (wds) wds.oninput = () => {
+    wdSearch = wds.value; const pos = wds.selectionStart;
+    renderAdmin();
+    const el = document.getElementById('wdSearch'); el.focus(); el.setSelectionRange(pos, pos);
   };
+  document.querySelectorAll('[data-userfilter]').forEach(b => b.onclick = () => { userFilter = b.dataset.userfilter; renderAdmin(); });
+  on('userSearchBtn', () => { userSearch = val('userSearch'); renderAdmin(); });
+  const us = document.getElementById('userSearch');
+  if (us) us.onkeydown = e => { if (e.key === 'Enter') { userSearch = us.value; renderAdmin(); } };
+  document.querySelectorAll('[data-details]').forEach(b => b.onclick = () => {
+    expandedUser = expandedUser === b.dataset.details ? null : b.dataset.details;
+    renderAdmin();
+  });
   document.querySelectorAll('[data-wd-approve]').forEach(b => b.onclick = () =>
     adminAction({ action: 'withdrawDecision', requestId: b.dataset.wdApprove, approve: true }));
   document.querySelectorAll('[data-wd-reject]').forEach(b => b.onclick = () =>
@@ -530,9 +707,9 @@ function bindAdmin() {
   });
   document.querySelectorAll('[data-deltask]').forEach(b => b.onclick = () =>
     adminAction({ action: 'deleteTask', taskId: b.dataset.deltask }));
-  document.getElementById('addTask').onclick = () =>
+  on('addTask', () =>
     adminAction({ action: 'saveTask', task: { title: val('nt-title'), description: val('nt-desc'),
-      reward: Number(val('nt-reward')), url: val('nt-url'), daily: chk('nt-daily'), active: true } });
+      reward: Number(val('nt-reward')), url: val('nt-url'), daily: chk('nt-daily'), active: true } }));
   document.querySelectorAll('[data-saveminer]').forEach(b => b.onclick = () => {
     const id = b.dataset.saveminer;
     adminAction({ action: 'saveMiner', miner: { id, name: val('mn-' + id), price: Number(val('mp-' + id)),
@@ -540,10 +717,10 @@ function bindAdmin() {
   });
   document.querySelectorAll('[data-delminer]').forEach(b => b.onclick = () =>
     adminAction({ action: 'deleteMiner', minerId: b.dataset.delminer }));
-  document.getElementById('addMiner').onclick = () =>
+  on('addMiner', () =>
     adminAction({ action: 'saveMiner', miner: { name: val('nm-name'), price: Number(val('nm-price')),
-      rate: Number(val('nm-rate')), active: true } });
-  document.getElementById('saveVerify').onclick = () => {
+      rate: Number(val('nm-rate')), active: true } }));
+  on('saveVerify', () => {
     const cards = adminData.settings.verify.cards.map((c, i) => ({
       ...c, title: val('vc-title-' + i), handle: val('vc-handle-' + i), link: val('vc-link-' + i),
       chatId: val('vc-chat-' + i), visible: chk('vc-vis-' + i),
@@ -551,14 +728,17 @@ function bindAdmin() {
     adminAction({ action: 'saveSettings', settings: { verify: {
       enabled: chk('v-enabled'), welcomeTitle: val('v-wtitle'), welcomeText: val('v-wtext'),
       buttonText: val('v-btn'), footerText: val('v-footer'), cards } } });
-  };
-  document.getElementById('saveSettings').onclick = () =>
+  });
+  on('saveRefer', () =>
+    adminAction({ action: 'saveSettings', settings: {
+      joinBonus: Number(val('s-join')), referralBonus: Number(val('s-refbonus')),
+      commissionPercent: Number(val('s-comm')) } }));
+  on('saveSettings', () =>
     adminAction({ action: 'saveSettings', settings: {
       appTitle: val('s-title'), tagline: val('s-tagline'), coinName: val('s-coin'),
       miningRate: Number(val('s-rate')), cycleHours: Number(val('s-cycle')),
-      joinBonus: Number(val('s-join')), referralBonus: Number(val('s-refbonus')),
-      commissionPercent: Number(val('s-comm')), withdrawMin: Number(val('s-wdmin')),
-      botLink: val('s-botlink'), announcement: val('s-ann'), maintenance: chk('s-maint') } });
+      withdrawMin: Number(val('s-wdmin')),
+      botLink: val('s-botlink'), announcement: val('s-ann'), maintenance: chk('s-maint') } }));
 }
 
 boot().catch(e => { $app.innerHTML = `<div class="card" style="margin-top:60px">Error: ${esc(e.message)}</div>`; });
