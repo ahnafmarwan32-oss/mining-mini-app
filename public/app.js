@@ -100,7 +100,7 @@ function renderVerify() {
 /* ---------- main app ---------- */
 function renderMain() {
   const s = state.settings, me = state.me;
-  const tabs = [['mine','⛏️','Mine'],['tasks','📋','Tasks'],['miners','🛒','Miners'],
+  const tabs = [['mine','⛏️','Mine'],['tasks','📋','Tasks'],
                 ['friends','👥','Friends'],['rank','🏆','Rank'],['profile','👤','Profile']];
   let body = '';
   if (tab === 'mine') body = viewMine();
