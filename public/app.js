@@ -80,7 +80,6 @@ function renderVerify() {
         <span class="muted">${esc(c.handle || '')}${c.handle ? ' — ' : ''}Join is mandatory</span></span>
         <span>${joined.has(c.id) ? '<span class="badge green">Joined</span>' : '›'}</span>
       </a>`).join('')}
-    <input id="refCode" placeholder="Referral code (optional)" value="${esc(urlRef)}">
     <button class="btn verify-btn" id="verifyBtn" style="margin-top:10px">${esc(v.buttonText)}</button>
     <p class="center muted" style="margin-top:16px">🛡️ ${esc(v.footerText)}</p>
     ${(state.me.isAdmin || !state.settings.ownerSet) ? '<p class="center" style="margin-top:18px"><button class="iconbtn" id="adminBtn" title="Admin">🛡️</button></p>' : ''}`;
@@ -90,7 +89,7 @@ function renderVerify() {
     try {
       const out = await userApi('/api/verify', {
         joined: [...joined],
-        refCode: document.getElementById('refCode').value.trim(),
+        refCode: urlRef,
       });
       state = out.state; toast('Verified! Welcome 🎉'); render();
     } catch (e) { toast(e.message); }
@@ -273,7 +272,6 @@ function viewProfile() {
   <div class="card withdraw-card">
     <label>Wallet address (for withdraw)</label>
     <input id="wallet" placeholder="Your wallet address" value="${esc(me.wallet || '')}">
-    <button class="btn ghost" id="saveWallet">Save Wallet</button>
     <label>Withdraw amount (min ${fmt(s.withdrawMin)} ${esc(s.coinName)})</label>
     <input id="wdAmount" type="number" placeholder="Amount">
     <button class="btn gold" id="withdrawBtn" style="margin-top:8px">Request Withdraw</button>
@@ -325,15 +323,11 @@ function bindView() {
     if (navigator.share) navigator.share({ text, url }).catch(() => {});
     else window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank');
   });
-  on('saveWallet', async () => {
-    try {
-      state = (await userApi('/api/profile/wallet', { wallet: document.getElementById('wallet').value })).state;
-      toast('Wallet saved ✓');
-    } catch (e) { toast(e.message); }
-  });
   on('withdrawBtn', async () => {
+    const wallet = document.getElementById('wallet').value.trim();
+    if (!wallet) return toast('Enter your wallet address first.');
     try {
-      state = (await userApi('/api/withdraw', { amount: Number(document.getElementById('wdAmount').value) })).state;
+      state = (await userApi('/api/withdraw', { amount: Number(document.getElementById('wdAmount').value), wallet })).state;
       toast('Withdraw requested ✓'); renderMain();
     } catch (e) { toast(e.message); }
   });
